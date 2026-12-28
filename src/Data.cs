@@ -165,8 +165,8 @@ namespace MuckArena
             List<ShopEntry> l = new List<ShopEntry>();
             foreach (int[] w in new[]
             {
-                new[] { 90, 1 }, new[] { 126, 8 }, new[] { 111, 9 }, new[] { 129, 13 }, new[] { 110, 14 }, new[] { 124, 16 }, new[] { 127, 22 }, new[] { 108, 26 },
-                new[] { 125, 34 }, new[] { 143, 46 }, new[] { 128, 52 }, new[] { 140, 64 }, new[] { 139, 66 }, new[] { 142, 74 }, new[] { 138, 80 }
+                new[] { 90, 1 }, new[] { 126, 8 }, new[] { 111, 9 }, new[] { 129, 13 }, new[] { 110, 11 }, new[] { 124, 16 }, new[] { 127, 22 }, new[] { 108, 20 },
+                new[] { 125, 34 }, new[] { 143, 50 }, new[] { 128, 52 }, new[] { 140, 64 }, new[] { 139, 66 }, new[] { 142, 74 }, new[] { 138, 80 }
             }) l.Add(new ShopEntry { Tab = ShopTab.Weapons, Item = w[0], Cost = w[1] });
             foreach (int[] w in new[] { new[] { 114, 5 }, new[] { 115, 8 }, new[] { 116, 12 }, new[] { 113, 18 }, new[] { 117, 40 } }) l.Add(new ShopEntry { Tab = ShopTab.Bows, Item = w[0], Cost = w[1] });
             foreach (int[] w in new[] { new[] { 133, 20, 3 }, new[] { 136, 16, 5 }, new[] { 135, 14, 8 }, new[] { 131, 10, 13 }, new[] { 137, 6, 13 }, new[] { 132, 6, 13 }, new[] { 134, 6, 13 } })

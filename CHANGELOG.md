@@ -8,6 +8,7 @@ All players in a lobby need this version; it does not work together with 1.0.0.
 - Round and match results show the damage dealt, who did the most and who had the best streak.
 - Respawning players cannot be hurt for two seconds.
 - Bomb Tag: the bomb cannot be handed straight back, and whoever gets it has a moment to react. Every pass gives less time, so it always goes off.
+- Shop: Adamantite Axe (26 to 20 points) and Mithril Axe (14 to 11) are cheaper, Wyvern Dagger costs a little more (46 to 50).
 - Bots walk along edges instead of stopping at corners, use jump pads only when these help them, and run and hide properly in Bomb Tag and Infection.
 - Fixed: a jump pad next to the flag on the Volcano threw bots back again and again.
 
