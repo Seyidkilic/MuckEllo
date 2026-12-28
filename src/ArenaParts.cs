@@ -350,7 +350,7 @@ namespace MuckArena
                     nodes.Add(center - inward * 9f);
                     geysers.Add(center + a + inward * 1.5f);
                 }
-                else AddPad(a + inward * 3.4f, -inward * 6.5f, 6f);
+                else AddPad(a + inward * 4.7f, -inward * 6.5f, 6f);
                 geysers.Add(center + (a + b) * 0.5f);
                 Quaternion q = Quaternion.LookRotation(d);
                 Block(a - inward * 4.4f + Vector3.up * 0.9f, new Vector3(3f, 1.8f, 1.3f), dark * 1.4f, i * 60f);

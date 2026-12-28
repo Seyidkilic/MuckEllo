@@ -22,7 +22,7 @@ namespace MuckArena
             public int Id, Weapon = -1, Bow = -1, Arrow = -1, Arrows, Food, Swings;
             public int[] Armor = { -1, -1, -1, -1 };
             public float ArmorValue, Hp = 100f, MaxHp = 100f, Yaw, NextAttack, NextShot, NextThink, Strafe = 1f, StrafeUntil, Slow, FleeUntil, FleeAgain;
-            public Vector3 Pos, Velocity, Goal;
+            public Vector3 Pos, Velocity, Goal, Final;   // Goal: the next step, Final: where the way ends
             public bool Grounded = true;
             public int Target = -1;
             public Vector3 Hide;
@@ -97,7 +97,7 @@ namespace MuckArena
             b.Velocity = Vector3.zero;
             b.Yaw = at.rotation.eulerAngles.y;
             b.Target = -1;
-            b.Goal = b.Hide = b.Pos;
+            b.Goal = b.Hide = b.Final = b.Pos;
             b.FleeUntil = b.FleeAgain = 0f;
             b.Flight = null;
             b.Mission = false;
@@ -244,7 +244,7 @@ namespace MuckArena
                     if (m.Fighting && Level > 0 && Arena.AboutToErupt(b.Pos, out away)) wish = away;
                     if (m.Fighting && Arena.OutsideZone(b.Pos + Game.Flat(b.Pos - m.Center).normalized * 4f)) wish = Game.Flat(m.Center - b.Pos).normalized;
                     Move(b, wish, Time.fixedDeltaTime);
-                    if (m.Fighting && b.Grounded && (b.Flight = Arena.PadAt(b.Pos)) != null) Arena.PadUsed(b.Pos);
+                    if (m.Fighting && b.Grounded && (b.Flight = PadFor(b)) != null) Arena.PadUsed(b.Pos);
                     if (m.Fighting && Arena.GeyserHits(b.Pos, ref b.LastGeyser))
                     {
                         Pushed(b.Id, new Vector3(0f, 17f, 0f));
@@ -266,6 +266,13 @@ namespace MuckArena
             {
                 Plugin.Log.LogError("Bots: " + e);
             }
+        }
+
+        /// <summary>The jump pad under the bot, if it throws the bot closer to where it wants to go.</summary>
+        private static Flight PadFor(Bot b)
+        {
+            Flight pad = Arena.PadAt(b.Pos);
+            return pad != null && Game.Flat(pad.To - b.Final).magnitude < Game.Flat(b.Pos - b.Final).magnitude - 3f ? pad : null;
         }
 
         private static void Show(Bot b, PlayerManager p)
@@ -330,6 +337,7 @@ namespace MuckArena
                     int orb = OrbFor(b);
                     if (orb >= 0) { goal = Arena.OrbSpot(orb); b.Mission = true; }
                 }
+                b.Final = goal;
                 b.Goal = Arena.NextStep(b.Pos + Vector3.down * Arena.BodyHeight, goal);
             }
             if (now > b.StrafeUntil)
@@ -352,6 +360,7 @@ namespace MuckArena
             if (((m.Settings.Mode == Mode.Infection && f.Team == 1) || (m.Settings.Mode == Mode.BombTag && m.Carrier != b.Id)) && dist > reach)
             {
                 // survivors keep away
+                b.Final = b.Hide;
                 Vector3 run = Game.Flat(Arena.NextStep(b.Pos + Vector3.down * Arena.BodyHeight, b.Hide) - b.Pos);
                 if (now >= b.NextHide || run.magnitude < 2f)
                 {
@@ -604,10 +613,10 @@ namespace MuckArena
                 flat = Physics.SphereCast(b.Pos, 0.6f, slide.normalized, out hit, slide.magnitude * dt + 0.25f, walls) ? Vector3.zero : slide;
             }
             Vector3 next = b.Pos + flat * dt;
-            if (b.Grounded && !stunned && len > 0.0001f && !Physics.Raycast(b.Pos + flat.normalized * 0.9f, Vector3.down, Arena.BodyHeight + 3f, ground))
+            if (b.Grounded && !stunned && len > 0.0001f && !Floor(b.Pos + flat.normalized * 0.9f))
             {
-                flat = Vector3.zero;
-                next = b.Pos;
+                flat = AlongEdge(b.Pos, flat, walls);
+                next = b.Pos + flat * dt;
             }
             float vy = b.Velocity.y + Physics.gravity.y * 2f * dt;
             float probe = Arena.BodyHeight + (b.Grounded ? 0.5f : 0f) + Mathf.Max(0f, -vy * dt);
@@ -621,6 +630,23 @@ namespace MuckArena
             else next.y += vy * dt;
             b.Pos = next;
             b.Velocity = new Vector3(flat.x, vy, flat.z);
+        }
+
+        private static bool Floor(Vector3 at)
+        {
+            return Physics.Raycast(at, Vector3.down, Arena.BodyHeight + 3f, 1 << 9);
+        }
+
+        /// <summary>The way that still has floor and comes closest to the wanted one, or none.</summary>
+        private static Vector3 AlongEdge(Vector3 pos, Vector3 flat, int walls)
+        {
+            for (int angle = 25; angle <= 75; angle += 25)
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, angle * side, 0f) * flat;
+                    if (Floor(pos + dir.normalized * 0.9f) && !Physics.SphereCast(pos, 0.6f, dir.normalized, out _, 0.5f, walls)) return dir * 0.8f;
+                }
+            return Vector3.zero;
         }
 
         private static void Animate(int id)
