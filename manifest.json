@@ -1,0 +1,7 @@
+{
+  "name": "MuckEllo",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "PvP arenas inside your Muck world: 11 modes from duels to football, flags and bomb tag, 8 arenas, a point shop, bots. Dying costs nothing, your items come back.",
+  "dependencies": ["BepInEx-BepInExPack_Muck-5.4.1101"]
+}

@@ -522,6 +522,13 @@ namespace MuckEllo
             Match m = Match.Instance;
             ModeInfo info = m.Settings.Info;
             float mid = W * 0.5f;
+            if (!m.Mine)
+            {
+                // somebody else's match: a short list at the side, the own display stays readable
+                Label(R(W - 310f, 126f, 290f, 30f), info.Name + (info.Teams ? "   " + m.TeamScore[0] + " : " + m.TeamScore[1] : ""), 17, Accent, TextAnchor.MiddleLeft, true, false, true);
+                Standings(m, info);
+                return;
+            }
 
             // clock and score
             Box(R(mid - 190f, 14f, 380f, 74f), new Color(Back.r, Back.g, Back.b, 0.8f));
