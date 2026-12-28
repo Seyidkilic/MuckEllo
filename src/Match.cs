@@ -309,6 +309,8 @@ namespace MuckEllo
                 f.Ready = f.Bot;
                 f.Alive = false;
                 f.Percent = 0;
+                Client c;
+                if (!f.Bot && Server.clients.TryGetValue(f.Id, out c) && c != null && c.player != null) c.player.dead = false;
             }
             // with a fixed kit there is nothing to choose, only a moment to read the rules
             bool choose = Info.PicksLoadout && (Settings.Style == Style.PointBuild || Settings.Style == Style.OwnItems);

@@ -249,6 +249,7 @@ namespace MuckEllo
                 Leave();
                 return;
             }
+            if (to == Phase.Loadout) ShowEverybody();
             if (!m.Mine) return;
             if (from == Phase.Idle) Enter();
             if (saved == null) return;
@@ -260,6 +261,19 @@ namespace MuckEllo
                 Hold(p.position);
             }
             else if (to == Phase.Fight) holding = false;
+        }
+
+        /// <summary>Whoever was knocked out stands again as soon as the round is over, on every machine.</summary>
+        private static void ShowEverybody()
+        {
+            foreach (Fighter f in Match.Instance.Players)
+            {
+                PlayerManager p = Game.Player(f.Id);
+                if (p == null || f.Id == Game.MyId) continue;
+                p.dead = false;
+                p.gameObject.SetActive(true);
+                p.SetHpRatio(1f);
+            }
         }
 
         /// <summary>Clients: called with every state update.</summary>
