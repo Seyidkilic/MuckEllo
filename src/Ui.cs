@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     /// <summary>Everything drawn on the screen: lobby, loadout shop, score display, kill feed and results.</summary>
     public class Ui : MonoBehaviour
@@ -251,13 +251,13 @@ namespace MuckArena
             float x = (W - w) * 0.5f, y = (H - h) * 0.5f;
             Box(R(x, y, w, h), Back);
             Box(R(x, y, w, 4f), Accent);
-            Label(R(x + 32f, y + 18f, 500f, 50f), "MuckArena", 34, Text, TextAnchor.MiddleLeft, true);
+            Label(R(x + 32f, y + 18f, 500f, 50f), "MuckEllo", 34, Text, TextAnchor.MiddleLeft, true);
             Label(R(x + 230f, y + 24f, 600f, 44f), "arena fights, your world stays as it is", 18, Dim);
             if (Button(R(x + w - 62f, y + 20f, 40f, 40f), "X")) open = false;
 
             if (!m.Connected)
             {
-                Label(R(x, y + 300f, w, 60f), "The host does not have MuckArena installed.", 24, Text, TextAnchor.MiddleCenter);
+                Label(R(x, y + 300f, w, 60f), "The host does not have MuckEllo installed.", 24, Text, TextAnchor.MiddleCenter);
                 return;
             }
             if (m.Running)

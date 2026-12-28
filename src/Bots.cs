@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     /// <summary>
     /// Computer opponents. They use the game's own player model and are listed in GameManager.players while a match runs.

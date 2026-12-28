@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     public enum Mode { Duel, TeamFight, Deathmatch, KingOfTheHill, WeaponLadder, PushOff, Football, OneArrow, Infection, FlagRush, BombTag }
     public enum Map { Coliseum, SkyIslands, Ruins, Crossing, Island, Volcano }

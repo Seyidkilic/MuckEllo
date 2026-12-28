@@ -5,7 +5,7 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     [HarmonyPatch(typeof(LocalClient), "InitializeClientData")]
     internal static class Patch_ClientHandlers

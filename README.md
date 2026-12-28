@@ -1,4 +1,4 @@
-# MuckArena
+# MuckEllo
 
 PvP matches inside your Muck world. Press `F8`, pick a mode, fight in an arena high above the island, and go back to what you were doing. Nobody loses anything: items, power-ups, health and position come back after the match, and dying in an arena never ends the world.
 
@@ -44,20 +44,20 @@ Coliseum, Sky Islands (with jump pads), Ruins, Crossing, Volcano (lava and geyse
 
 ## Settings
 
-Start the game once, then edit `com.kyzanaa.muckarena.cfg` in `BepInEx/config`: menu key, time for the equipment screen, menu size, amount of particles, sound volume.
+Start the game once, then edit `com.kyzanaa.muckello.cfg` in `BepInEx/config`: menu key, time for the equipment screen, menu size, amount of particles, sound volume.
 
 ## Good to know
 
 - While a match runs, the clock of the world stands still and no new monsters appear.
-- With MuckTD installed, a match cannot start during a wave, and its Core display is hidden for fighters.
+- With [MuckTD](https://github.com/Seyidkilic/MuckTD) installed, a match cannot start during a wave, and its Core display is hidden for fighters.
 - Not available in the game's own Versus mode.
 
 ## Install
 
-Use a mod manager, or install BepInEx for Muck and copy `plugins/MuckArena.dll` into `BepInEx/plugins`.
+Use a mod manager, or install BepInEx for Muck and copy `plugins/MuckEllo.dll` into `BepInEx/plugins`.
 
 ## Building from source
 
-`dotnet build -c Release` builds the DLL and copies it into the game's plugins folder. If Muck is not in the default Steam folder, set `MuckDir` in `MuckArena.csproj`. `package.ps1` makes the zip. The sounds are made by `Art/make_sounds.py`.
+`dotnet build -c Release` builds the DLL and copies it into the game's plugins folder. If Muck is not in the default Steam folder, set `MuckDir` in `MuckEllo.csproj`. `package.ps1` makes the zip. The sounds are made by `Art/make_sounds.py`.
 
 Made by Kyzanaa.

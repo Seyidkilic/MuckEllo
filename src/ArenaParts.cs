@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     /// <summary>A guided jump along an arc; it always ends where it should, whatever the player presses.</summary>
     public class Flight

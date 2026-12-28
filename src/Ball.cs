@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     /// <summary>The football. The host moves it with real physics, the others follow what they are sent.</summary>
     public class Ball : MonoBehaviour
@@ -37,7 +37,7 @@ namespace MuckArena
         {
             if (current != null) return;
             GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            g.name = "MuckArena_Ball";
+            g.name = "MuckEllo_Ball";
             g.layer = LayerMask.NameToLayer("GroundAndObjectOnly");
             g.transform.position = pos;
             g.transform.localScale = Vector3.one * Radius * 2f;

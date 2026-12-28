@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     /// <summary>What the fighters are after besides each other: flags, the bomb and the power orbs. The host decides, the state packet carries it.</summary>
     public partial class Match

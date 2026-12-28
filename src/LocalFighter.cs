@@ -4,7 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
-namespace MuckArena
+namespace MuckEllo
 {
     /// <summary>
     /// The player on this machine: puts the real inventory aside for the match and brings it back afterwards,

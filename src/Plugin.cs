@@ -7,14 +7,14 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace MuckArena
+namespace MuckEllo
 {
     [BepInPlugin(Guid, Name, Version)]
     [BepInDependency("com.mucktd.towerdefense", BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "com.kyzanaa.muckarena";
-        public const string Name = "MuckArena";
+        public const string Guid = "com.kyzanaa.muckello";
+        public const string Name = "MuckEllo";
         public const string Version = "1.1.0";
 
         internal static ManualLogSource Log;
@@ -51,7 +51,7 @@ namespace MuckArena
                 }
             }
 
-            GameObject root = new GameObject("MuckArena_Root");
+            GameObject root = new GameObject("MuckEllo_Root");
             DontDestroyOnLoad(root);
             root.hideFlags = HideFlags.HideAndDontSave;
             root.AddComponent<Match>();
