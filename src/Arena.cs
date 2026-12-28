@@ -116,6 +116,21 @@ namespace MuckArena
             return current != null && current.island && Game.Flat(body - current.center).magnitude > current.zone;
         }
 
+        /// <summary>How far from the centre the ring of fire stands.</summary>
+        public static float FireRadius
+        {
+            get
+            {
+                float far = current.island ? current.zone : current.all.Max(p => Game.Flat(p - current.center).magnitude) + 7f;
+                return Mathf.Lerp(FireEnd + (Match.Instance.Players.Count() > 4 ? 2f : 0f), far, (Match.Instance.TimeLeft - 8f) / 22f);
+            }
+        }
+
+        public static bool InFire(Vector3 body, float margin = 0f)
+        {
+            return current != null && Match.Instance.FireRing && Game.Flat(body - current.center).magnitude > FireRadius - margin;
+        }
+
         public static Vector3 Ground(Vector3 p)
         {
             RaycastHit hit;

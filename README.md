@@ -18,7 +18,7 @@ Play with friends, against bots, or both. **Everyone who wants to fight needs th
 | One Arrow | One arrow, one hit, one kill. A kill earns the next arrow |
 | Infection | One fast infected hunts the rest |
 | Flag Rush | Carry the other team's flag to your own |
-| Bomb Tag | Hit somebody to hand over the burning bomb before it goes off |
+| Bomb Tag | Hit somebody to hand over the burning bomb before it goes off. Not straight back, and every pass leaves less time |
 
 ## Equipment
 
@@ -29,6 +29,8 @@ The host chooses how fighters get their equipment:
 - **Same kit** or **Random kit.**
 
 After each round of a duel or team fight you are back at the equipment screen. Points, weapon damage, goal, arena and bot skill are set in the same window.
+
+When the last one standing wins the round, a ring of fire closes in during the last 30 seconds. Stay inside.
 
 In modes with equipment, power orbs appear in the arena: health, speed, power and guard. The host can switch them off.
 

@@ -177,6 +177,12 @@ namespace MuckArena
             return bots.TryGetValue(id, out b) ? b.ArmorValue : 0f;
         }
 
+        public float HpOf(int id)
+        {
+            Bot b;
+            return bots.TryGetValue(id, out b) ? Mathf.Max(0f, b.Hp) : 0f;
+        }
+
         /// <summary>Takes health away; true when the bot is out.</summary>
         public bool HostDamage(Fighter f, int damage)
         {
@@ -242,6 +248,7 @@ namespace MuckArena
                     }
                     Vector3 away;
                     if (m.Fighting && Level > 0 && Arena.AboutToErupt(b.Pos, out away)) wish = away;
+                    if (m.Fighting && Arena.InFire(b.Pos, 2.5f)) wish = Game.Flat(Arena.NextStep(b.Pos + Vector3.down * Arena.BodyHeight, Arena.Middle) - b.Pos).normalized;
                     if (m.Fighting && Arena.OutsideZone(b.Pos + Game.Flat(b.Pos - m.Center).normalized * 4f)) wish = Game.Flat(m.Center - b.Pos).normalized;
                     Move(b, wish, Time.fixedDeltaTime);
                     if (m.Fighting && b.Grounded && (b.Flight = PadFor(b)) != null) Arena.PadUsed(b.Pos);
@@ -364,13 +371,13 @@ namespace MuckArena
                 Vector3 run = Game.Flat(Arena.NextStep(b.Pos + Vector3.down * Arena.BodyHeight, b.Hide) - b.Pos);
                 if (now >= b.NextHide || run.magnitude < 2f)
                 {
-                    b.NextHide = now + 3f;
-                    b.Hide = Arena.RespawnPoint(f).position + Vector3.down * Arena.BodyHeight;
+                    b.NextHide = now + UnityEngine.Random.Range(2.5f, 4.5f);
+                    b.Hide = HidingPlace(b, f, enemy);
                 }
-                if (dist > 22f) { Face(b, dir); return Vector3.zero; }
                 Vector3 away = run.sqrMagnitude > 0.1f ? run.normalized : -dir;
                 Face(b, away);
-                return away * 0.92f;
+                // far away there is no need to sprint, but nobody stands around
+                return away * (dist > 24f ? 0.6f : 0.92f);
             }
             if (b.FleeUntil > 0f)
             {
@@ -446,6 +453,30 @@ namespace MuckArena
             }
             // whoever has nothing to fetch escorts the one who carries
             return m.FlagHolder[other] >= 0 ? Game.Position(m.FlagHolder[other]) + Vector3.down * Arena.BodyHeight : m.FlagPos[other];
+        }
+
+        /// <summary>Where to run from a chaser: away from it, not where the others already are, past a power orb if there is one.</summary>
+        private static Vector3 HidingPlace(Bot b, Fighter f, Vector3 chaser)
+        {
+            Match m = Match.Instance;
+            Vector3 best = b.Pos + Vector3.down * Arena.BodyHeight;
+            float bestScore = float.MinValue;
+            for (int i = 0; i < Arena.OrbSpots + 7; i++)
+            {
+                bool orb = i < Arena.OrbSpots;
+                if (orb && m.Orbs[i] == 0) continue;
+                Vector3 p = orb ? Arena.OrbSpot(i) : Arena.AnyPlace();
+                float own = Game.Flat(p - b.Pos).magnitude, threat = Game.Flat(p - chaser).magnitude;
+                float score = Mathf.Min(threat, 30f) - own * 0.35f + (orb ? 14f : 0f) + UnityEngine.Random.value * 5f;
+                if (own < 5f) score -= 12f;
+                if (threat < own) score -= 15f;     // the chaser would be there first
+                if (Vector3.Dot(Game.Flat(p - b.Pos).normalized, Game.Flat(chaser - b.Pos).normalized) > 0.6f) score -= 15f;
+                foreach (Fighter o in m.Players) if (o.Alive && o != f && o.Id != m.Carrier && Game.Flat(Game.Position(o.Id) - p).magnitude < 7f) score -= 6f;
+                if (score <= bestScore) continue;
+                best = p;
+                bestScore = score;
+            }
+            return best;
         }
 
         /// <summary>A power orb close enough to be worth the way, or -1.</summary>

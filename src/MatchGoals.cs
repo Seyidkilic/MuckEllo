@@ -15,9 +15,11 @@ namespace MuckArena
         public readonly int[] Orbs = new int[Arena.OrbCount];
         public int Carrier = -1;
         public float FuseEnds;
+        private float fuseAdded;    // host: seconds that passes gave to the current bomb
 
         private readonly float[] droppedAt = new float[2];
         private float nextCarrier, lastPass, nextOrb;
+        private int passedBy = -1;
         private int explosions, lastCount = -1;
 
         public float FuseLeft { get { return FuseEnds - Time.unscaledTime; } }
@@ -200,6 +202,7 @@ namespace MuckArena
                     dirty = true;
                 }
                 if (alive.Count < 2 || Time.time < nextCarrier) return;
+                fuseAdded = 0f;
                 GiveBomb(alive[Random.Range(0, alive.Count)], Mathf.Max(8f, 17f - explosions * 1.5f));
                 return;
             }
@@ -221,6 +224,7 @@ namespace MuckArena
 
         private void GiveBomb(Fighter f, float seconds)
         {
+            passedBy = Carrier;
             Carrier = f.Id;
             FuseEnds = Time.unscaledTime + seconds;
             lastPass = Time.time;
@@ -232,9 +236,14 @@ namespace MuckArena
         /// <summary>A hit in Bomb Tag: the carrier hands the bomb over, everybody else only pushes.</summary>
         private void BombHit(Fighter a, Fighter v, Vector3 dir, int effect, Vector3 pos)
         {
-            bool pass = a.Id == Carrier && Time.time - lastPass > 0.7f;
+            // not straight back to the one it came from
+            bool pass = a.Id == Carrier && Time.time - lastPass > (v.Id == passedBy ? 1.5f : 0.6f);
             Net.Hit(a.Id, v.Id, 0, dir * (pass ? 8f : 13f) + Vector3.up * 5f, effect, pos);
-            if (pass) GiveBomb(v, Mathf.Max(FuseLeft, 3.5f));
+            if (!pass) return;
+            // whoever gets it has a moment to react, but every pass gives less, so the bomb does go off
+            float left = FuseLeft, least = fuseAdded < 6f ? Mathf.Lerp(3.5f, 1f, fuseAdded / 6f) : 0f;
+            if (least > left) fuseAdded += least - left;
+            GiveBomb(v, Mathf.Max(left, least));
         }
 
         // ================================================================ every machine: what it looks and sounds like

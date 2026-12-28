@@ -15,7 +15,7 @@ namespace MuckArena
     {
         public const string Guid = "com.kyzanaa.muckarena";
         public const string Name = "MuckArena";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
 
         internal static ManualLogSource Log;
         internal static readonly List<string> FailedPatches = new List<string>();

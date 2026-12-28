@@ -50,6 +50,8 @@ namespace MuckArena
 
         public static Vector3 FlagHome(int team) { return current != null ? current.flagHome[team] : Vector3.zero; }
         public static int OrbSpots { get { return current != null ? current.orbSpots.Count : 0; } }
+        public static Vector3 Middle { get { return current.center; } }
+        public static Vector3 AnyPlace() { return current.all[Random.Range(0, current.all.Count)]; }
         public static Vector3 OrbSpot(int i) { return current.orbSpots[i]; }
 
         /// <summary>The floor below a point, or false over a gap.</summary>
@@ -500,6 +502,43 @@ namespace MuckArena
             Flags(m, now);
             Orbs(m, now);
             Bomb(m, now);
+            Fire(m, now);
+        }
+
+        // ================================================================ the closing ring of fire
+
+        private const float FireEnd = 7.5f;
+        private LineRenderer[] fire;
+
+        private void Fire(Match m, float now)
+        {
+            bool on = m.FireRing;
+            if (!on)
+            {
+                if (fire != null) foreach (LineRenderer l in fire) l.enabled = false;
+                return;
+            }
+            if (fire == null) fire = Enumerable.Range(0, 4).Select(i => Fx.Ring(transform, center, 1f, Color.white, 0.3f, false)).ToArray();
+            float r = FireRadius;
+            for (int i = 0; i < fire.Length; i++)
+            {
+                float a = 0.85f - i * 0.18f + 0.1f * Mathf.Sin(now * 6f + i * 1.7f);
+                fire[i].enabled = true;
+                fire[i].startWidth = fire[i].endWidth = 0.55f - i * 0.1f;
+                fire[i].startColor = fire[i].endColor = new Color(1f, 0.5f - i * 0.09f, 0.14f, a);
+                for (int n = 0; n < fire[i].positionCount; n++)
+                {
+                    Vector3 q = i > 0 ? fire[0].GetPosition(n) : center + Quaternion.Euler(0f, n * 360f / fire[i].positionCount, 0f) * Vector3.forward * r;
+                    if (i == 0 && island) q = Ground(q);
+                    fire[i].SetPosition(n, q + Vector3.up * (0.3f + i * 1.1f + 0.15f * Mathf.Sin(now * 4f + n * 0.7f + i)));
+                }
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 p = center + Quaternion.Euler(0f, Random.value * 360f, 0f) * Vector3.forward * r;
+                if (island) p = Ground(p);
+                Vfx.Stream(Vfx.K.Flame, p + Vector3.up * 0.4f, 34f, Vector3.up * 3.2f, 0.5f, 1.5f, new Color(1f, 0.8f, 0.3f), new Color(1f, 0.28f, 0.08f), 0.8f);
+            }
         }
 
         private void Geysers()

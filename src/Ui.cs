@@ -654,16 +654,29 @@ namespace MuckArena
             if (m.Settings.Mode != Mode.Football) Label(R(0f, H * 0.24f, W, 80f), t, 50, c, TextAnchor.MiddleCenter, true, false, true);
             string next = info.Elimination && info.PicksLoadout ? "Back to the equipment in " : info.Elimination || m.Settings.Mode == Mode.Infection ? "Next round in " : "Kick-off in ";
             Label(R(0f, H * 0.24f + (m.Settings.Mode == Mode.Football ? 165f : 78f), W, 40f), next + Mathf.CeilToInt(m.TimeLeft), 24, Text, TextAnchor.MiddleCenter, false, false, true);
+            string best = Honours(m);
+            if (best.Length > 0) Label(R(0f, H * 0.24f + (m.Settings.Mode == Mode.Football ? 205f : 118f), W, 34f), best, 20, Dim, TextAnchor.MiddleCenter, false, false, true);
+        }
+
+        /// <summary>Who stood out so far.</summary>
+        private static string Honours(Match m)
+        {
+            Fighter hard = m.Players.OrderByDescending(f => f.Dealt).FirstOrDefault(), run = m.Players.OrderByDescending(f => f.BestStreak).FirstOrDefault();
+            string s = hard != null && hard.Dealt > 0 ? "Most damage: " + Game.NameOf(hard.Id) + " (" + hard.Dealt + ")" : "";
+            if (run != null && run.BestStreak > 1) s += (s.Length > 0 ? "     " : "") + "Best streak: " + Game.NameOf(run.Id) + " (" + run.BestStreak + ")";
+            return s;
         }
 
         private void MatchResult(Match m, ModeInfo info)
         {
             List<Fighter> list = m.Players.OrderByDescending(f => info.Teams && f.Team == m.Winner).ThenByDescending(f => f.Score).ThenByDescending(f => f.Kills).ToList();
-            float w = 760f, h = 210f + list.Count * 44f, x = (W - w) * 0.5f, y = Mathf.Max(100f, (H - h) * 0.4f);
+            float w = 760f, h = 246f + list.Count * 44f, x = (W - w) * 0.5f, y = Mathf.Max(100f, (H - h) * 0.4f);
             Box(R(x, y, w, h), Back);
             Box(R(x, y, w, 5f), m.IWon ? Good : Accent);
             Label(R(x, y + 18f, w, 64f), m.Winner < 0 ? "Nobody wins" : m.IWon ? "Victory!" : m.WinnerText() + " wins", 44, m.IWon ? Good : Text, TextAnchor.MiddleCenter, true);
             Label(R(x, y + 80f, w, 30f), info.Name + (info.Teams ? "   " + m.TeamScore[0] + " : " + m.TeamScore[1] : ""), 20, Dim, TextAnchor.MiddleCenter);
+            bool damage = list.Any(f => f.Dealt > 0);
+            if (damage) Label(R(x + 270f, y + 118f, 110f, 26f), "Damage", 16, Dim, TextAnchor.MiddleRight);
             Label(R(x + 380f, y + 118f, 110f, 26f), "Score", 16, Dim, TextAnchor.MiddleRight);
             Label(R(x + 490f, y + 118f, 110f, 26f), "Beat", 16, Dim, TextAnchor.MiddleRight);
             Label(R(x + 600f, y + 118f, 110f, 26f), "Out", 16, Dim, TextAnchor.MiddleRight);
@@ -671,22 +684,24 @@ namespace MuckArena
             foreach (Fighter f in list)
             {
                 Box(R(x + 30f, ry, w - 60f, 40f), Card);
-                Label(R(x + 48f, ry, 330f, 40f), Game.NameOf(f.Id), 20, ColorOf(f), TextAnchor.MiddleLeft, f.Id == Game.MyId);
+                if (damage) Label(R(x + 270f, ry, 110f, 40f), f.Dealt.ToString(), 20, Text, TextAnchor.MiddleRight);
+                Label(R(x + 48f, ry, 230f, 40f), Short(Game.NameOf(f.Id), 20), 20, ColorOf(f), TextAnchor.MiddleLeft, f.Id == Game.MyId);
                 Label(R(x + 380f, ry, 110f, 40f), f.Score.ToString(), 20, Text, TextAnchor.MiddleRight, true);
                 Label(R(x + 490f, ry, 110f, 40f), f.Kills.ToString(), 20, Text, TextAnchor.MiddleRight);
                 Label(R(x + 600f, ry, 110f, 40f), f.Deaths.ToString(), 20, Text, TextAnchor.MiddleRight);
                 ry += 44f;
             }
+            Label(R(x, y + h - 84f, w, 34f), Honours(m), 18, Accent, TextAnchor.MiddleCenter);
             Label(R(x, y + h - 48f, w, 34f), "Back to your world in " + Mathf.CeilToInt(m.TimeLeft), 18, Dim, TextAnchor.MiddleCenter);
         }
 
         private void DrawBanner()
         {
             float left = bannerUntil - Time.unscaledTime;
-            if (left <= 0f || banner.Length == 0) return;
+            if (left <= 0f || banner.Length == 0 || Match.Instance.Phase == Phase.MatchEnd) return;
             Color c = bannerColor;
             c.a = Mathf.Clamp01(left * 2.5f);
-            Label(R(0f, H * (bannerBig ? 0.3f : 0.2f), W, 90f), banner, bannerBig ? 72 : 30, c, TextAnchor.MiddleCenter, true, false, true);
+            Label(R(0f, H * (bannerBig ? 0.3f : 0.14f), W, 90f), banner, bannerBig ? 72 : 30, c, TextAnchor.MiddleCenter, true, false, true);
         }
     }
 }

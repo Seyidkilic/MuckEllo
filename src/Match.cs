@@ -297,7 +297,7 @@ namespace MuckArena
             Winner = -1;
             HillOwner = -1;
             TeamScore[0] = TeamScore[1] = 0;
-            foreach (Fighter f in Fighters) f.Score = f.Kills = f.Deaths = f.Level = f.Percent = 0;
+            foreach (Fighter f in Fighters) f.Score = f.Kills = f.Deaths = f.Level = f.Percent = f.Dealt = f.Streak = f.BestStreak = 0;
             clock = Info.Seconds;
             firstInfected = UnityEngine.Random.Range(0, 100);
             BeginLoadout();
@@ -423,10 +423,10 @@ namespace MuckArena
             if (Settings.Mode == Mode.KingOfTheHill) HostHill(dt);
             if (Info.Elimination)
             {
-                if (TimeLeft < 30f && Settings.Mode != Mode.PushOff && Settings.Mode != Mode.BombTag && !suddenDeath)
+                if (FireRing && !suddenDeath)
                 {
                     suddenDeath = true;
-                    Net.Text("SUDDEN DEATH", Tone.Bad);
+                    Net.Text("SUDDEN DEATH! Get to the middle", Tone.Bad);
                 }
                 if (suddenDeath)
                 {
@@ -434,9 +434,11 @@ namespace MuckArena
                     if (painTick <= 0f)
                     {
                         painTick = 1f;
-                        foreach (Fighter f in Players.Where(x => x.Alive).ToList()) {
-                            Net.Hit(-1, f.Id, 4, Vector3.zero, 0, Game.Position(f.Id));
-                            if (f.Bot) Bots.Instance.HostEnvironmentHit(f.Id, 4);
+                        foreach (Fighter f in Players.Where(x => x.Alive && Arena.InFire(Game.Position(x.Id))).ToList())
+                        {
+                            int burn = TimeLeft < 8f ? 20 : 10;    // once the ring stands still nobody eats his way through
+                            Net.Hit(-1, f.Id, burn, Vector3.zero, 0, Game.Position(f.Id));
+                            if (f.Bot) Bots.Instance.HostEnvironmentHit(f.Id, burn);
                         }
                     }
                 }
@@ -444,6 +446,9 @@ namespace MuckArena
             }
             if (Phase == Phase.Fight && TimeLeft <= 0f) TimeUp();
         }
+
+        /// <summary>The last half minute of a round to the last one standing: a ring of fire closes in.</summary>
+        public bool FireRing { get { return Fighting && Info.Elimination && Settings.Mode != Mode.PushOff && Settings.Mode != Mode.BombTag && TimeLeft < 30f; } }
 
         private void HostHill(float dt)
         {
@@ -566,10 +571,15 @@ namespace MuckArena
             Fighter k = Find(killer);
             v.Alive = false;
             v.Deaths++;
+            v.Streak = 0;
             v.RespawnAt = Time.time + 3f;
             v.LastHitBy = -1;
             if (k == v) k = null;
-            if (k != null && Enemies(k.Id, v.Id)) k.Kills++;
+            if (k != null && Enemies(k.Id, v.Id))
+            {
+                k.Kills++;
+                k.BestStreak = Mathf.Max(k.BestStreak, ++k.Streak);
+            }
             dirty = true;
             Net.Kill(victim, k != null ? k.Id : -1);
 
@@ -607,7 +617,7 @@ namespace MuckArena
             Fighter a = Find(attacker), v = Find(victim);
             if (!Fighting || a == null || v == null || !a.Alive || !v.Alive || !Enemies(attacker, victim)) return;
             bool respawns = !Info.Elimination;
-            if (respawns && Time.time - v.SpawnedAt < 1.5f) return;
+            if (respawns && Time.time - v.SpawnedAt < 2f) return;
             Vector3 dir = Game.Flat(Game.Position(victim) - Game.Position(attacker));
             dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
             v.LastHitBy = attacker;
@@ -649,6 +659,7 @@ namespace MuckArena
             if (Settings.Mode == Mode.OneArrow)
             {
                 int hurt = ranged ? 500 : 34;
+                a.Dealt += v.Bot ? Mathf.Min(hurt, Mathf.CeilToInt(Bots.Instance.HpOf(victim))) : Mathf.Min(hurt, 100);
                 Net.Hit(attacker, victim, hurt, ranged ? Vector3.zero : dir * 6f + Vector3.up * 2f, effect, pos);
                 if (v.Bot && Bots.Instance.HostDamage(v, hurt)) OnDied(victim, attacker);
                 return;
@@ -660,6 +671,10 @@ namespace MuckArena
             else if (Server.clients.TryGetValue(victim, out c) && c != null && c.player != null)
                 armor = c.player.totalArmor + PowerupInventory.Instance.GetDefenseMultiplier(c.player.powerups);
             int dealt = Mathf.Max(1, GameManager.instance.CalculateDamage(damage * Settings.Damage / 100f * (a.Buff == 3 ? 1.5f : 1f) * (v.Buff == 4 ? 0.5f : 1f), armor, 0f, 0f));
+            // blows beyond the last bit of health do not count
+            float rest = v.Bot ? Bots.Instance.HpOf(victim) : Server.clients.TryGetValue(victim, out c) && c != null && c.player != null && c.player.currentHp > 0 ? c.player.currentHp : dealt;
+            a.Dealt += Mathf.Min(dealt, Mathf.CeilToInt(rest));
+            dirty = true;
             Net.Hit(attacker, victim, dealt, ranged ? Vector3.zero : dir * 5f + Vector3.up * 2f, effect, pos);
             if (v.Bot && Bots.Instance.HostDamage(v, dealt)) OnDied(victim, attacker);
         }

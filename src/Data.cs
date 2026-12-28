@@ -73,7 +73,7 @@ namespace MuckArena
 
     public class Fighter
     {
-        public int Id, Team, Score, Kills, Deaths, Level, Percent;
+        public int Id, Team, Score, Kills, Deaths, Level, Percent, Dealt, Streak, BestStreak;
         public bool Bot, In = true, Ready, Alive;
         public int Buff;            // the power orb at work: 2 speed, 3 power, 4 guard
         public float BuffUntil;
@@ -86,7 +86,7 @@ namespace MuckArena
 
         public void Write(Packet p)
         {
-            foreach (int v in new[] { Id, Team, Score, Kills, Deaths, Level, Percent }) p.Write(v);
+            foreach (int v in new[] { Id, Team, Score, Kills, Deaths, Level, Percent, Dealt, BestStreak }) p.Write(v);
             p.Write(Bot);
             p.Write(In);
             p.Write(Ready);
@@ -99,7 +99,7 @@ namespace MuckArena
         {
             return new Fighter
             {
-                Id = p.ReadInt(), Team = p.ReadInt(), Score = p.ReadInt(), Kills = p.ReadInt(), Deaths = p.ReadInt(), Level = p.ReadInt(), Percent = p.ReadInt(),
+                Id = p.ReadInt(), Team = p.ReadInt(), Score = p.ReadInt(), Kills = p.ReadInt(), Deaths = p.ReadInt(), Level = p.ReadInt(), Percent = p.ReadInt(), Dealt = p.ReadInt(), BestStreak = p.ReadInt(),
                 Bot = p.ReadBool(), In = p.ReadBool(), Ready = p.ReadBool(), Alive = p.ReadBool(), Buff = p.ReadInt(), BuffUntil = Time.time + p.ReadFloat()
             };
         }
