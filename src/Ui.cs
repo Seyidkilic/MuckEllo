@@ -276,11 +276,11 @@ namespace MuckEllo
             for (int i = 0; i < ModeInfo.All.Length; i++)
             {
                 ModeInfo mi = ModeInfo.All[i];
-                Rect r = R(x + 32f, y + 118f + i * 62f, 300f, 54f);
+                Rect r = R(x + 32f, y + 114f + i * 51f, 300f, 46f);
                 bool on = s.Mode == mi.Mode;
                 Box(r, on ? CardHover : host && Hover(r) ? CardHover : Card);
-                if (on) Box(R(x + 32f, y + 118f + i * 62f, 5f, 54f), Accent);
-                Label(R(x + 54f, y + 118f + i * 62f, 270f, 54f), mi.Name, 21, on ? Text : host ? Text : Dim, TextAnchor.MiddleLeft, on);
+                if (on) Box(R(x + 32f, y + 114f + i * 51f, 5f, 46f), Accent);
+                Label(R(x + 54f, y + 114f + i * 51f, 270f, 46f), mi.Name, 20, on ? Text : host ? Text : Dim, TextAnchor.MiddleLeft, on);
                 if (host && Event.current.type == EventType.MouseDown && Event.current.button == 0 && Hover(r))
                 {
                     s.Mode = mi.Mode;
@@ -295,7 +295,7 @@ namespace MuckEllo
             Label(R(cx, cy, 440f, 30f), info.Name.ToUpperInvariant(), 16, Dim, TextAnchor.MiddleLeft, true);
             Label(R(cx, cy + 32f, 440f, 80f), info.Text, 19, Text, TextAnchor.UpperLeft, false, true);
             cy += 124f;
-            if (info.PicksMap) Row(cx, ref cy, "Arena", MapName(s.Map), d => s.Map = (Map)Cycle((int)s.Map, d, 5));
+            if (info.PicksMap) Row(cx, ref cy, "Arena", MapName(s.Map), d => s.Map = (Map)Cycle((int)s.Map, d, 6));
             if (info.PicksLoadout)
             {
                 Row(cx, ref cy, "Equipment", StyleName(s.Style), d => s.Style = (Style)Cycle((int)s.Style, d, 4));
@@ -305,6 +305,7 @@ namespace MuckEllo
             }
             if (info.TargetMin != info.TargetMax) Row(cx, ref cy, "First to", s.Target + " " + info.Unit, d => s.Target = Mathf.Clamp(s.Target + d * info.TargetStep, info.TargetMin, info.TargetMax));
             if (s.Mode != Mode.Football && s.Mode != Mode.PushOff) Row(cx, ref cy, "Weapon damage", s.Damage + "%", d => s.Damage = Mathf.Clamp(s.Damage + d * 10, 10, 200));
+            if (info.PicksLoadout) Row(cx, ref cy, "Power orbs", s.Pickups ? "On" : "Off", d => s.Pickups = !s.Pickups);
             Row(cx, ref cy, "Bot skill", new[] { "Easy", "Normal", "Hard" }[s.BotLevel], d => s.BotLevel = Cycle(s.BotLevel, d, 3));
             if (info.PicksLoadout) Label(R(cx, cy + 6f, 440f, 74f), StyleText(s.Style), 17, Dim, TextAnchor.UpperLeft, false, true);
 
@@ -566,8 +567,59 @@ namespace MuckEllo
             }
             if (m.Fighting && m.Mine && m.Me.Alive && m.Settings.Mode == Mode.Infection)
                 Label(R(0f, 100f, W, 40f), m.Me.Team == 0 ? "You are infected. Catch the others!" : "Survive! " + m.Players.Count(f => f.Team == 1) + " left", 26, Match.TeamColor(m.Me.Team), TextAnchor.MiddleCenter, true, false, true);
+            if (m.Fighting && m.Settings.Mode == Mode.FlagRush) FlagDisplay(m, mid);
+            if (m.Fighting && m.Settings.Mode == Mode.BombTag) BombDisplay(m);
+            if (m.Settings.Mode == Mode.KingOfTheHill && m.Fighting) Marker(Arena.HillCenter + Vector3.up * 3f, "HILL", m.HillOwner >= 0 ? Match.TeamColor(m.HillOwner) : Match.Neutral);
+            if (m.Fighting && m.Mine && m.Me.Alive && m.Me.Buff > 1 && m.Me.BuffUntil > Time.time)
+            {
+                float share = Mathf.Clamp01((m.Me.BuffUntil - Time.time) / 9f);
+                Label(R(mid - 130f, H - 178f, 260f, 28f), Arena.OrbName(m.Me.Buff), 21, Arena.OrbColor(m.Me.Buff), TextAnchor.MiddleCenter, true, false, true);
+                Box(R(mid - 130f, H - 146f, 260f, 9f), new Color(0f, 0f, 0f, 0.5f));
+                Box(R(mid - 130f, H - 146f, 260f * share, 9f), Arena.OrbColor(m.Me.Buff));
+            }
             if (m.Fighting && m.Mine && !m.Me.Alive)
                 Label(R(0f, H * 0.7f, W, 50f), info.Elimination ? "Watching. Left and right click change the view." : "Back in a moment...", 22, Text, TextAnchor.MiddleCenter, false, false, true);
+        }
+
+        /// <summary>A label at a place in the world; at the edge of the screen when it is out of sight.</summary>
+        private void Marker(Vector3 world, string text, Color c)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Vector3 p = cam.WorldToScreenPoint(world);
+            float x = p.x / k, y = H - p.y / k;
+            if (p.z < 0f) { x = W - x; y = H - 160f; }
+            x = Mathf.Clamp(x, 90f, W - 90f);
+            y = Mathf.Clamp(y, 150f, H - 160f);
+            Label(R(x - 90f, y - 30f, 180f, 28f), text, 17, c, TextAnchor.MiddleCenter, true, false, true);
+            Box(R(x - 5f, y, 10f, 10f), c);
+        }
+
+        private void FlagDisplay(Match m, float mid)
+        {
+            for (int t = 0; t < 2; t++)
+            {
+                int h = m.FlagHolder[t];
+                string s = h >= 0 ? "with " + Short(Game.NameOf(h), 14) : m.FlagAtHome[t] ? "at home" : "dropped";
+                float x = t == 0 ? mid - 262f : mid + 6f;
+                Box(R(x, 94f, 256f, 32f), new Color(Back.r, Back.g, Back.b, 0.7f));
+                Box(R(x, 94f, 5f, 32f), Match.TeamColor(t));
+                Label(R(x + 14f, 94f, 236f, 32f), Match.TeamName(t) + " flag " + s, 16, m.FlagAtHome[t] ? Dim : Text);
+                if (h != Game.MyId) Marker(m.FlagHolder[t] >= 0 ? Game.Position(h) + Vector3.up * 2.6f : m.FlagPos[t] + Vector3.up * 4.6f, Match.TeamName(t) + " flag", Match.TeamColor(t));
+            }
+            if (m.Mine && m.FlagHolder[1 - m.Me.Team] == Game.MyId)
+                Label(R(0f, 134f, W, 40f), m.FlagAtHome[m.Me.Team] ? "You have the flag. Bring it to your own!" : "Your own flag is gone. Get it back before you can score.", 25, m.FlagAtHome[m.Me.Team] ? Accent : Bad, TextAnchor.MiddleCenter, true, false, true);
+        }
+
+        private void BombDisplay(Match m)
+        {
+            Fighter c = m.Find(m.Carrier);
+            if (c == null || !c.Alive) return;
+            float left = Mathf.Max(0f, m.FuseLeft);
+            bool me = c.Id == Game.MyId;
+            Label(R(0f, 96f, W, 44f), me ? "YOU HAVE THE BOMB! Hit somebody!" : Game.NameOf(c.Id) + " has the bomb. Run!", me ? 32 : 24, me ? Bad : Text, TextAnchor.MiddleCenter, true, false, true);
+            Label(R(0f, 138f, W, 60f), left.ToString("0.0"), 44, left < 4f ? Bad : Accent, TextAnchor.MiddleCenter, true, false, true);
+            if (!me) Marker(Game.Position(c.Id) + Vector3.up * 3.4f, "BOMB", Bad);
         }
 
         private void Standings(Match m, ModeInfo info)

@@ -34,6 +34,9 @@ namespace MuckEllo
         private Vector3 thrown;
         private float thrownUntil;
         private float zoneTick;
+        private Flight flight;
+        private int lastGeyser = -1;
+        private bool taskBoxHidden;
 
         private static readonly AccessTools.FieldRef<PowerupInventory, int[]> powerupCounts = AccessTools.FieldRefAccess<PowerupInventory, int[]>("powerups");
         private static readonly AccessTools.FieldRef<PowerupUI, Dictionary<int, GameObject>> powerupIcons = AccessTools.FieldRefAccess<PowerupUI, Dictionary<int, GameObject>>("powerups");
@@ -217,6 +220,7 @@ namespace MuckEllo
                 case Mode.PushOff: return new Kit().Add(94).Add(90);
                 case Mode.Football: return new Kit();
                 case Mode.OneArrow: return new Kit().Add(116).Add(90).Add(133, 1);
+                case Mode.BombTag: return new Kit().Add(94).Power(7, 2);
                 case Mode.Infection: return m.Me != null && m.Me.Team == 0 ? new Kit().Add(143).Power(7, 5).Power(2, 2) : new Kit().Add(94).Power(7, 2);
                 case Mode.WeaponLadder: return new Kit().Add(Shop.Ladder[Mathf.Clamp(m.Me != null ? m.Me.Level : 0, 0, Shop.Ladder.Length - 1)]);
             }
@@ -284,6 +288,7 @@ namespace MuckEllo
         private void Hold(Vector3 at)
         {
             holding = true;
+            flight = null;
             holdAt = at;
         }
 
@@ -331,7 +336,13 @@ namespace MuckEllo
             PlayerManager v = Game.Player(victim);
             if (v == null) return;
             if (damage > 0 && attacker >= 0 && Game.Player(attacker) != null && v.hitable != null) v.hitable.Damage(damage, attacker, effect, pos);
-            else if (attacker >= 0) Fx.Burst(pos, 1.3f, new Color(1f, 1f, 1f, 0.5f), 0.2f);
+            if (attacker >= 0)
+            {
+                bool hard = push.magnitude > 14f || damage > 30;
+                Vfx.Hit(pos, hard);
+                Sfx.Play("hit", pos, hard ? 0.9f : 0.6f, UnityEngine.Random.Range(0.9f, 1.12f));
+                if (hard) Arena.Cheer(0.4f);
+            }
             if (victim != Game.MyId)
             {
                 Bots.Instance.Pushed(victim, push);
@@ -344,6 +355,7 @@ namespace MuckEllo
                 Rigidbody rb = pm.GetRb();
                 rb.isKinematic = false;
                 pm.grounded = false;
+                flight = null;
                 rb.velocity = new Vector3(rb.velocity.x * 0.4f + push.x, Mathf.Max(rb.velocity.y, 0f) * 0.3f + push.y, rb.velocity.z * 0.4f + push.z);
                 pm.PushPlayer();
                 if (push.magnitude > 8f)
@@ -367,6 +379,7 @@ namespace MuckEllo
             deadFlag(st) = true;
             GameManager.players[Game.MyId].dead = true;
             holding = false;
+            flight = null;
             thrownUntil = 0f;
             PlayerMovement pm = PlayerMovement.Instance;
             Vector3 pos = pm.transform.position;
@@ -399,9 +412,17 @@ namespace MuckEllo
         public void OnKill(int victim, int killer)
         {
             Ui.Instance.AddKill(killer, victim);
+            Fighter v = Match.Instance.Find(victim);
+            if (Game.Player(victim) != null)
+            {
+                Vector3 at = Game.Position(victim);
+                if (Arena.Fell(at) && Match.Instance.Settings.Map == Map.Volcano && Match.Instance.Settings.Info.PicksMap) Vfx.Explosion(at + Vector3.up * 1.5f, 2.4f);
+                else Vfx.KnockOut(at, Match.Instance.Sides && v != null ? Match.TeamColor(v.Team) : Match.Neutral);
+                Sfx.Play("ko", at, 0.9f);
+                Arena.Cheer(0.8f);
+            }
             if (killer == Game.MyId && killer != victim && saved != null && Match.Instance.Settings.Mode == Mode.OneArrow) AddArrow();
             if (victim == Game.MyId || Game.Player(victim) == null) return;
-            Fx.Burst(Game.Position(victim), 2.2f, new Color(1f, 0.9f, 0.6f, 0.4f), 0.25f);
             GameManager.instance.KillPlayer(victim, Game.Position(victim));
         }
 
@@ -409,6 +430,7 @@ namespace MuckEllo
         {
             try
             {
+                HideTaskBox(saved != null);
                 if (saved == null || !Game.Playing) return;
                 Match m = Match.Instance;
                 if (!m.Running) return;
@@ -458,6 +480,29 @@ namespace MuckEllo
             }
         }
 
+        /// <summary>The game's beginner tasks ("find a rock") have no place in an arena.</summary>
+        private void HideTaskBox(bool hide)
+        {
+            if (hide == taskBoxHidden || Tutorial.Instance == null) return;
+            taskBoxHidden = hide;
+            if (Tutorial.Instance.taskParent != null) Tutorial.Instance.taskParent.gameObject.SetActive(!hide);
+            if (hide && Tutorial.Instance.tutorialArrow != null) Tutorial.Instance.tutorialArrow.gameObject.SetActive(false);
+        }
+
+        /// <summary>Running speed: orbs, the bomb in the hands, a flag on the back.</summary>
+        public float SpeedFactor
+        {
+            get
+            {
+                Match m = Match.Instance;
+                if (saved == null || !m.Fighting || m.Me == null) return 1f;
+                float f = m.Me.Buff == 2 && Time.time < m.Me.BuffUntil ? 1.35f : 1f;
+                if (m.Settings.Mode == Mode.BombTag && m.Carrier == Game.MyId) f *= 1.15f;
+                if (m.Settings.Mode == Mode.FlagRush && m.FlagHolder[1 - m.Me.Team] == Game.MyId) f *= 0.92f;
+                return f;
+            }
+        }
+
         private float nextShot;
 
         private void Shoot(bool lob)
@@ -482,6 +527,37 @@ namespace MuckEllo
             if (saved == null || PlayerMovement.Instance == null) return;
             Rigidbody rb = PlayerMovement.Instance.GetRb();
             if (rb == null) return;
+            Vector3 body = PlayerMovement.Instance.transform.position;
+            if (!holding && Match.Instance.Fighting && !PlayerStatus.Instance.IsPlayerDead())
+            {
+                if (flight == null && (flight = Arena.PadAt(body)) != null)
+                {
+                    thrownUntil = 0f;
+                    Arena.PadUsed(body);
+                }
+                if (Arena.GeyserHits(body, ref lastGeyser))
+                {
+                    flight = null;
+                    rb.velocity = new Vector3(rb.velocity.x * 0.5f, 19f, rb.velocity.z * 0.5f);
+                    PlayerMovement.Instance.grounded = false;
+                    PlayerStatus.Instance.DealDamage(24, 0, true);
+                    CameraShaker.Instance.DamageShake(0.6f);
+                }
+            }
+            else flight = null;
+            if (flight != null)
+            {
+                rb.isKinematic = false;
+                PlayerMovement.Instance.grounded = false;
+                rb.velocity = (flight.At(Time.time + Time.fixedDeltaTime) - body) / Time.fixedDeltaTime;
+                if (rb.velocity.magnitude > 90f) flight = null;    // something is in the way
+                else if (flight.Over)
+                {
+                    rb.velocity = Game.Flat(flight.To - flight.From).normalized * 6f;
+                    flight = null;
+                }
+                return;
+            }
             if (!holding && Time.time < thrownUntil && !rb.isKinematic)
             {
                 Vector3 now = Game.Flat(rb.velocity);

@@ -15,6 +15,7 @@ namespace MuckEllo
         private float sendTimer, stillFor;
         private Vector3 stillAt;
         private int lastTouch = -1;
+        private Vector3 lastVelocity;
         private readonly Dictionary<int, float> nextTouch = new Dictionary<int, float>();
 
         public static Vector3 Position { get { return current != null ? current.transform.position : Arena.InTheSky; } }
@@ -98,6 +99,18 @@ namespace MuckEllo
 
         private void Update()
         {
+            // a sudden change of speed is a kick or a hard bounce, on every machine
+            float change = (Velocity - lastVelocity).magnitude;
+            lastVelocity = Velocity;
+            if (change > 9f && Match.Instance.Fighting)
+            {
+                Sfx.Play("kick", transform.position, Mathf.Clamp01(change / 26f), Random.Range(0.92f, 1.08f));
+                if (change > 16f)
+                {
+                    Vfx.Spray(Vfx.K.Smoke, transform.position, 7, 4f, 1f, new Color(1f, 1f, 1f, 0.5f), new Color(0.75f, 0.9f, 0.6f, 0.4f), 0.5f);
+                    Vfx.Hit(transform.position, true);
+                }
+            }
             if (Game.IsHost) return;
             target += targetVelocity * Time.deltaTime;
             Vector3 before = transform.position;

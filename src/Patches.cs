@@ -62,6 +62,23 @@ namespace MuckEllo
         private static bool Prefix() { return !Match.Instance.Running; }
     }
 
+    /// <summary>Orbs, bomb and flag change how fast the local player runs.</summary>
+    [HarmonyPatch(typeof(PowerupInventory), nameof(PowerupInventory.GetSpeedMultiplier))]
+    internal static class Patch_Speed
+    {
+        private static void Postfix(int[] playerPowerups, ref float __result)
+        {
+            if (playerPowerups == null && LocalFighter.Instance != null) __result *= LocalFighter.Instance.SpeedFactor;
+        }
+    }
+
+    /// <summary>The beginner tasks must not go on because of arena weapons.</summary>
+    [HarmonyPatch(typeof(Tutorial), "Update")]
+    internal static class Patch_Tutorial
+    {
+        private static bool Prefix() { return LocalFighter.Instance == null || !LocalFighter.Instance.InArena; }
+    }
+
     // ================================================================ the world waits
 
     [HarmonyPatch(typeof(GameLoop), "Update")]

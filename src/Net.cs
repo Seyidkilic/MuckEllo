@@ -11,7 +11,7 @@ namespace MuckEllo
     /// </summary>
     internal static class Net
     {
-        private const int S_State = 34100, S_Spawn = 34101, S_Kill = 34102, S_Hit = 34103, S_Bots = 34104, S_Ball = 34105, S_Text = 34106, S_Arrow = 34107;
+        private const int S_State = 34100, S_Spawn = 34101, S_Kill = 34102, S_Hit = 34103, S_Bots = 34104, S_Ball = 34105, S_Text = 34106, S_Arrow = 34107, S_Effect = 34108;
         private const int C_Hello = 34150, C_Choice = 34151, C_Died = 34152, C_Hit = 34153, C_Kick = 34154, C_Powerups = 34155;
 
         public static readonly HashSet<int> Modded = new HashSet<int>();
@@ -37,6 +37,7 @@ namespace MuckEllo
                 c[S_Hit] = p => Safe("hit", () => LocalFighter.Instance.OnHit(p.ReadInt(), p.ReadInt(), p.ReadInt(), p.ReadVector3(), p.ReadInt(), p.ReadVector3()));
                 c[S_Bots] = p => Safe("bots", () => Bots.Instance.ReadPositions(p));
                 c[S_Ball] = p => Safe("ball", () => Ball.OnState(p.ReadVector3(), p.ReadVector3()));
+                c[S_Effect] = p => Safe("effect", () => Match.Instance.OnEffect(p.ReadInt(), p.ReadInt(), p.ReadInt(), p.ReadVector3()));
                 c[S_Text] = p => Safe("text", () => Ui.Banner(p.ReadString(), (Tone)p.ReadInt()));
                 c[S_Arrow] = p => Safe("arrow", () => Bots.ShowArrow(p.ReadInt(), p.ReadVector3(), p.ReadVector3(), p.ReadFloat(), p.ReadInt()));
             }
@@ -113,6 +114,12 @@ namespace MuckEllo
         {
             ToAll(S_Hit, p => { p.Write(attacker); p.Write(victim); p.Write(damage); p.Write(push); p.Write(effect); p.Write(pos); });
             LocalFighter.Instance.OnHit(attacker, victim, damage, push, effect, pos);
+        }
+
+        public static void Effect(int kind, int who, int value, Vector3 pos)
+        {
+            ToAll(S_Effect, p => { p.Write(kind); p.Write(who); p.Write(value); p.Write(pos); });
+            Match.Instance.OnEffect(kind, who, value, pos);
         }
 
         public static void Text(string text, Tone tone)

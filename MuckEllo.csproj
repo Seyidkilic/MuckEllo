@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>MuckEllo</AssemblyName>
@@ -20,6 +20,7 @@
     <Reference Include="UnityEngine"><HintPath>$(MuckDir)\Muck_Data\Managed\UnityEngine.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(MuckDir)\Muck_Data\Managed\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(MuckDir)\Muck_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(MuckDir)\Muck_Data\Managed\UnityEngine.AudioModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(MuckDir)\Muck_Data\Managed\UnityEngine.PhysicsModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.AIModule"><HintPath>$(MuckDir)\Muck_Data\Managed\UnityEngine.AIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.AnimationModule"><HintPath>$(MuckDir)\Muck_Data\Managed\UnityEngine.AnimationModule.dll</HintPath><Private>false</Private></Reference>
@@ -39,4 +40,7 @@
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PluginDir)" />
     <Message Importance="high" Text="Copied $(TargetFileName) -> $(PluginDir)" />
   </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="Sounds\*.wav" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

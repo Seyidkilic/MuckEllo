@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace MuckEllo
 {
-    public enum Mode { Duel, TeamFight, Deathmatch, KingOfTheHill, WeaponLadder, PushOff, Football, OneArrow, Infection }
-    public enum Map { Coliseum, SkyIslands, Ruins, Crossing, Island }
+    public enum Mode { Duel, TeamFight, Deathmatch, KingOfTheHill, WeaponLadder, PushOff, Football, OneArrow, Infection, FlagRush, BombTag }
+    public enum Map { Coliseum, SkyIslands, Ruins, Crossing, Island, Volcano }
     public enum Style { PointBuild, OwnItems, EqualKit, RandomKit }
     public enum Phase { Idle, Loadout, Countdown, Fight, RoundEnd, MatchEnd }
 
@@ -27,7 +27,9 @@ namespace MuckEllo
             new ModeInfo { Mode = Mode.PushOff, Name = "Push-Off", Text = "Stick or stone: knock the others off a crumbling platform. Every hit makes you fly further.", Unit = "round wins", Elimination = true, Target = 3, TargetMin = 1, TargetMax = 10, TargetStep = 1, Seconds = 100 },
             new ModeInfo { Mode = Mode.Football, Name = "Football", Text = "Left click shoots, right click lobs. No ball near you? Left click tackles.", Unit = "goals", Teams = true, Target = 5, TargetMin = 1, TargetMax = 15, TargetStep = 1, Seconds = 300 },
             new ModeInfo { Mode = Mode.OneArrow, Name = "One Arrow", Text = "One arrow, one hit, one kill. Every kill earns a new arrow. Out of arrows? Use the rock.", Unit = "kills", PicksMap = true, Target = 10, TargetMin = 3, TargetMax = 40, TargetStep = 1, Seconds = 300 },
-            new ModeInfo { Mode = Mode.Infection, Name = "Infection", Text = "One player is infected and fast. A touch of the blade infects you too. Push them away with your stick and survive.", Unit = "points", PicksMap = true, Target = 5, TargetMin = 2, TargetMax = 20, TargetStep = 1, Seconds = 75 }
+            new ModeInfo { Mode = Mode.Infection, Name = "Infection", Text = "One player is infected and fast. A touch of the blade infects you too. Push them away with your stick and survive.", Unit = "points", PicksMap = true, Target = 5, TargetMin = 2, TargetMax = 20, TargetStep = 1, Seconds = 75 },
+            new ModeInfo { Mode = Mode.FlagRush, Name = "Flag Rush", Text = "Take the other team's flag and carry it to your own. Your flag must be at home to score.", Unit = "flags", Teams = true, PicksLoadout = true, PicksMap = true, Target = 3, TargetMin = 1, TargetMax = 10, TargetStep = 1, Seconds = 480 },
+            new ModeInfo { Mode = Mode.BombTag, Name = "Bomb Tag", Text = "Somebody holds a burning bomb. Hit another player to hand it over before it goes off. The last one standing wins the round.", Unit = "round wins", Elimination = true, PicksMap = true, Target = 3, TargetMin = 1, TargetMax = 10, TargetStep = 1, Seconds = 200 }
         };
 
         public static ModeInfo Get(Mode m) { return All[(int)m]; }
@@ -44,12 +46,14 @@ namespace MuckEllo
         public int Kit;
         public int OwnPicks = 5;
         public int BotLevel = 1;    // 0 easy, 1 normal, 2 hard
+        public bool Pickups = true; // power orbs in the modes with a loadout
 
         public ModeInfo Info { get { return ModeInfo.Get(Mode); } }
 
         public void Write(Packet p)
         {
             foreach (int v in new[] { (int)Mode, (int)Map, (int)Style, Budget, Target, Damage, Kit, OwnPicks, BotLevel }) p.Write(v);
+            p.Write(Pickups);
         }
 
         public void Read(Packet p)
@@ -63,6 +67,7 @@ namespace MuckEllo
             Kit = p.ReadInt();
             OwnPicks = p.ReadInt();
             BotLevel = p.ReadInt();
+            Pickups = p.ReadBool();
         }
     }
 
@@ -70,6 +75,8 @@ namespace MuckEllo
     {
         public int Id, Team, Score, Kills, Deaths, Level, Percent;
         public bool Bot, In = true, Ready, Alive;
+        public int Buff;            // the power orb at work: 2 speed, 3 power, 4 guard
+        public float BuffUntil;
 
         // host only
         public float RespawnAt, SpawnedAt, LastHitAt = -99f, NextPush;
@@ -84,6 +91,8 @@ namespace MuckEllo
             p.Write(In);
             p.Write(Ready);
             p.Write(Alive);
+            p.Write(Buff);
+            p.Write(BuffUntil - Time.time);
         }
 
         public static Fighter Read(Packet p)
@@ -91,7 +100,7 @@ namespace MuckEllo
             return new Fighter
             {
                 Id = p.ReadInt(), Team = p.ReadInt(), Score = p.ReadInt(), Kills = p.ReadInt(), Deaths = p.ReadInt(), Level = p.ReadInt(), Percent = p.ReadInt(),
-                Bot = p.ReadBool(), In = p.ReadBool(), Ready = p.ReadBool(), Alive = p.ReadBool()
+                Bot = p.ReadBool(), In = p.ReadBool(), Ready = p.ReadBool(), Alive = p.ReadBool(), Buff = p.ReadInt(), BuffUntil = Time.time + p.ReadFloat()
             };
         }
     }

@@ -27,6 +27,9 @@ namespace MuckEllo
             public int Target = -1;
             public Vector3 Hide;
             public float NextHide;
+            public Flight Flight;
+            public int LastGeyser = -1;
+            public bool Mission;    // the goal is more important than the nearest enemy
         }
 
         private readonly Dictionary<int, Bot> bots = new Dictionary<int, Bot>();
@@ -96,6 +99,8 @@ namespace MuckEllo
             b.Target = -1;
             b.Goal = b.Hide = b.Pos;
             b.FleeUntil = b.FleeAgain = 0f;
+            b.Flight = null;
+            b.Mission = false;
             b.NextAttack = b.NextShot = Time.time + UnityEngine.Random.Range(0.6f, 1.4f);
             Dress(b, KitFor(f));
             b.Hp = b.MaxHp;
@@ -130,6 +135,7 @@ namespace MuckEllo
                 case Mode.PushOff: return new Kit().Add(UnityEngine.Random.value < 0.6f ? 94 : 90);
                 case Mode.Football: return new Kit();
                 case Mode.OneArrow: return new Kit().Add(116).Add(90).Add(133, 1);
+                case Mode.BombTag: return new Kit().Add(94);
                 case Mode.Infection: return new Kit().Add(f.Team == 0 ? 143 : 94);
                 case Mode.WeaponLadder: return new Kit().Add(Shop.Ladder[Mathf.Clamp(f.Level, 0, Shop.Ladder.Length - 1)]);
             }
@@ -181,6 +187,12 @@ namespace MuckEllo
             return b.Hp <= 0f;
         }
 
+        public void HostHeal(int id, int amount)
+        {
+            Bot b;
+            if (bots.TryGetValue(id, out b)) b.Hp = Mathf.Min(b.MaxHp, b.Hp + amount);
+        }
+
         /// <summary>Damage that does not come from a fighter (sudden death).</summary>
         private void HostHurt(Bot b, int damage)
         {
@@ -192,6 +204,7 @@ namespace MuckEllo
         {
             Bot b;
             if (!Game.IsHost || push.sqrMagnitude < 0.1f || !bots.TryGetValue(id, out b)) return;
+            b.Flight = null;
             b.Velocity = new Vector3(push.x, push.y, push.z);
             b.Grounded = false;
             b.Slow = Time.time + 0.4f;
@@ -218,7 +231,25 @@ namespace MuckEllo
                     if (f == null || p == null || !f.Alive) continue;
                     Vector3 wish = Vector3.zero;
                     if (m.Fighting) wish = m.Settings.Mode == Mode.Football ? PlayFootball(b, f) : Fight(b, f);
+                    if (b.Flight != null)
+                    {
+                        Vector3 next = b.Flight.At(Time.time);
+                        b.Velocity = (next - b.Pos) / Time.fixedDeltaTime * 0.3f;
+                        b.Pos = next;
+                        if (b.Flight.Over) { b.Flight = null; b.Velocity = Vector3.zero; }
+                        Show(b, p);
+                        continue;
+                    }
+                    Vector3 away;
+                    if (m.Fighting && Level > 0 && Arena.AboutToErupt(b.Pos, out away)) wish = away;
+                    if (m.Fighting && Arena.OutsideZone(b.Pos + Game.Flat(b.Pos - m.Center).normalized * 4f)) wish = Game.Flat(m.Center - b.Pos).normalized;
                     Move(b, wish, Time.fixedDeltaTime);
+                    if (m.Fighting && b.Grounded && (b.Flight = Arena.PadAt(b.Pos)) != null) Arena.PadUsed(b.Pos);
+                    if (m.Fighting && Arena.GeyserHits(b.Pos, ref b.LastGeyser))
+                    {
+                        Pushed(b.Id, new Vector3(0f, 17f, 0f));
+                        HostHurt(b, 24);
+                    }
                     if (m.Fighting && Arena.Fell(b.Pos))
                     {
                         m.OnDied(b.Id, -1);
@@ -286,6 +317,19 @@ namespace MuckEllo
                 b.Target = best != null ? best.Id : -1;
                 Vector3 goal = best != null ? Game.Position(best.Id) + Vector3.down * Arena.BodyHeight : b.Pos;
                 if (m.Settings.Mode == Mode.KingOfTheHill && (best == null || bestScore > 9f)) goal = Arena.HillCenter + Quaternion.Euler(0f, b.Id * 77f, 0f) * Vector3.forward * 3f;
+                b.Mission = false;
+                if (m.Settings.Mode == Mode.BombTag && m.Carrier != b.Id)
+                {
+                    // the only one to fear is the one with the bomb
+                    Fighter holder = m.Find(m.Carrier);
+                    b.Target = holder != null && holder.Alive ? holder.Id : -1;
+                }
+                if (m.Settings.Mode == Mode.FlagRush) goal = FlagGoal(b, f, goal, bestScore);
+                else if (best != null && bestScore > 6f && m.Settings.Mode != Mode.KingOfTheHill)
+                {
+                    int orb = OrbFor(b);
+                    if (orb >= 0) { goal = Arena.OrbSpot(orb); b.Mission = true; }
+                }
                 b.Goal = Arena.NextStep(b.Pos + Vector3.down * Arena.BodyHeight, goal);
             }
             if (now > b.StrafeUntil)
@@ -293,13 +337,19 @@ namespace MuckEllo
                 b.StrafeUntil = now + UnityEngine.Random.Range(0.6f, 1.8f);
                 b.Strafe = UnityEngine.Random.value < 0.5f ? -1f : 1f;
             }
-            if (b.Target < 0) return Vector3.zero;
+            if (b.Target < 0)
+            {
+                Vector3 walk = Game.Flat(b.Goal - b.Pos);
+                if (!b.Mission || walk.magnitude < 0.5f) return Vector3.zero;
+                Face(b, walk.normalized);
+                return walk.normalized;
+            }
             Vector3 enemy = Game.Position(b.Target), to = Game.Flat(enemy - b.Pos);
             float dist = to.magnitude, height = Mathf.Abs(enemy.y - b.Pos.y);
             InventoryItem weapon = ItemManager.Instance.allItems[b.Weapon];
             float reach = 3.6f + weapon.attackRange;
             Vector3 dir = dist > 0.1f ? to / dist : Vector3.forward;
-            if (m.Settings.Mode == Mode.Infection && f.Team == 1 && dist > reach)
+            if (((m.Settings.Mode == Mode.Infection && f.Team == 1) || (m.Settings.Mode == Mode.BombTag && m.Carrier != b.Id)) && dist > reach)
             {
                 // survivors keep away
                 Vector3 run = Game.Flat(Arena.NextStep(b.Pos + Vector3.down * Arena.BodyHeight, b.Hide) - b.Pos);
@@ -323,7 +373,8 @@ namespace MuckEllo
             }
 
             Vector3 wish;
-            if (dist < reach * 0.8f && height < 3f)
+            bool carries = m.Settings.Mode == Mode.FlagRush && m.FlagHolder[1 - f.Team] == b.Id;
+            if (dist < reach * 0.8f && height < 3f && !carries)
             {
                 Face(b, dir);
                 wish = Quaternion.Euler(0f, 90f, 0f) * dir * b.Strafe * 0.55f + (dist < 1.8f ? -dir * 0.4f : Vector3.zero);
@@ -332,11 +383,11 @@ namespace MuckEllo
             {
                 Vector3 step = Game.Flat(b.Goal - b.Pos);
                 wish = step.sqrMagnitude > 0.2f ? step.normalized : dir;
-                bool archer = b.Bow >= 0 && b.Arrows > 0;
+                bool archer = b.Bow >= 0 && b.Arrows > 0 && !b.Mission;
                 if (archer && dist < 12f && height < 3f) wish = (-dir + Quaternion.Euler(0f, 90f, 0f) * dir * b.Strafe * 0.6f).normalized;  // archers back off
                 else if (archer && dist < 30f && Clear(b.Pos, enemy)) wish = Quaternion.Euler(0f, 90f, 0f) * dir * b.Strafe * 0.7f;
-                else if (Level > 0 && dist < 16f && dist > reach + 1.5f) wish = (wish + Quaternion.Euler(0f, 90f, 0f) * wish * b.Strafe * 0.45f).normalized;  // no straight line into arrows
-                Face(b, dist < 14f ? dir : wish);
+                else if (Level > 0 && !b.Mission && dist < 16f && dist > reach + 1.5f) wish = (wish + Quaternion.Euler(0f, 90f, 0f) * wish * b.Strafe * 0.45f).normalized;  // no straight line into arrows
+                Face(b, dist < 14f && !carries ? dir : wish);
             }
             // on the crumbling platform nobody walks to the rim, and everybody drifts back to the middle
             if (m.Settings.Mode == Mode.PushOff)
@@ -362,6 +413,47 @@ namespace MuckEllo
                 Face(b, dir);
             }
             return wish;
+        }
+
+        /// <summary>Flag Rush: run home with the flag, chase a thief, bring a dropped flag back or go for the other one.</summary>
+        private static Vector3 FlagGoal(Bot b, Fighter f, Vector3 enemy, float enemyDistance)
+        {
+            Match m = Match.Instance;
+            int own = f.Team, other = 1 - f.Team;
+            b.Mission = true;
+            if (m.FlagHolder[other] == b.Id) return Arena.FlagHome(own);
+            Fighter thief = m.FlagHolder[own] >= 0 ? m.Find(m.FlagHolder[own]) : null;
+            if (thief != null && (b.Id % 2 == 0 || m.FlagHolder[other] >= 0))
+            {
+                b.Target = thief.Id;
+                b.Mission = false;
+                return Game.Position(thief.Id) + Vector3.down * Arena.BodyHeight;
+            }
+            if (thief == null && !m.FlagAtHome[own] && Vector3.Distance(m.FlagPos[own], b.Pos) < 40f) return m.FlagPos[own];
+            if (enemyDistance < 8f)
+            {
+                b.Mission = false;
+                return enemy;
+            }
+            // whoever has nothing to fetch escorts the one who carries
+            return m.FlagHolder[other] >= 0 ? Game.Position(m.FlagHolder[other]) + Vector3.down * Arena.BodyHeight : m.FlagPos[other];
+        }
+
+        /// <summary>A power orb close enough to be worth the way, or -1.</summary>
+        private static int OrbFor(Bot b)
+        {
+            int best = -1;
+            float bestDist = 13f;
+            for (int i = 0; i < Arena.OrbSpots; i++)
+            {
+                int kind = Match.Instance.Orbs[i];
+                if (kind == 0 || (kind == 1 && b.Hp > b.MaxHp * 0.75f)) continue;
+                float d = Vector3.Distance(Arena.OrbSpot(i), b.Pos);
+                if (d >= bestDist) continue;
+                best = i;
+                bestDist = d;
+            }
+            return best;
         }
 
         private System.Collections.IEnumerator Swing(Bot b, Fighter f, int target, InventoryItem weapon, float reach)
@@ -496,11 +588,12 @@ namespace MuckEllo
         {
             Fighter self = Match.Instance.Find(b.Id);
             if (Match.Instance.Settings.Mode == Mode.Infection && self != null && self.Team == 0) wish *= 1.18f;
+            float fast = (self != null && self.Buff == 2 ? 1.3f : 1f) * (Match.Instance.Settings.Mode == Mode.BombTag && Match.Instance.Carrier == b.Id ? 1.15f : 1f);
             const int ground = 1 << 9;
             int walls = ground | 1 << 10;
             bool stunned = Time.time < b.Slow;
             Vector3 flat = Game.Flat(b.Velocity);
-            if (!stunned) flat = Vector3.MoveTowards(flat, Vector3.ClampMagnitude(wish, 1.18f) * Speeds[Level], (b.Grounded ? 60f : 30f) * dt);
+            if (!stunned) flat = Vector3.MoveTowards(flat, Vector3.ClampMagnitude(wish, 1.18f) * fast * Speeds[Level], (b.Grounded ? 60f : 30f) * dt);
             else if (b.Grounded) flat = Vector3.MoveTowards(flat, Vector3.zero, 22f * dt);
 
             RaycastHit hit;

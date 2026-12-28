@@ -11,7 +11,7 @@ namespace MuckEllo
     /// The match itself. The host runs the rules in Update; every other machine only mirrors the state it is sent.
     /// Idle -> Loadout -> Countdown -> Fight -> RoundEnd -> (Loadout again | MatchEnd) -> Idle
     /// </summary>
-    public class Match : MonoBehaviour
+    public partial class Match : MonoBehaviour
     {
         public static Match Instance;
 
@@ -86,7 +86,14 @@ namespace MuckEllo
             try
             {
                 if (!Game.Playing) return;
-                if (Time.timeScale == 0f) PhaseEnds += Time.unscaledDeltaTime;   // paused single-player game
+                if (Time.timeScale == 0f)
+                {
+                    // paused single-player game
+                    PhaseEnds += Time.unscaledDeltaTime;
+                    FuseEnds += Time.unscaledDeltaTime;
+                }
+                Vfx.Tick();
+                CountSounds();
                 Net.Bind();
                 if (Game.IsHost)
                 {
@@ -134,6 +141,7 @@ namespace MuckEllo
             Bots.Instance.Refresh();
             LocalFighter.Instance.OnPhase(old, Phase);
             Ui.Instance.OnPhase(old, Phase);
+            PhaseEffects(old);
             if (Phase == Phase.Idle)
             {
                 Ball.Remove();
@@ -154,6 +162,7 @@ namespace MuckEllo
             p.Write(Center);
             p.Write(TeamScore[0]);
             p.Write(TeamScore[1]);
+            WriteGoals(p);
             p.Write(Fighters.Count);
             foreach (Fighter f in Fighters) f.Write(p);
         }
@@ -173,6 +182,7 @@ namespace MuckEllo
             Center = p.ReadVector3();
             TeamScore[0] = p.ReadInt();
             TeamScore[1] = p.ReadInt();
+            ReadGoals(p);
             int n = p.ReadInt();
             Fighters.Clear();
             for (int i = 0; i < n; i++) Fighters.Add(Fighter.Read(p));
@@ -331,6 +341,7 @@ namespace MuckEllo
                 for (int i = 0; i < all.Count; i++) all[i].Team = i == first ? 0 : 1;
                 Net.Text(Game.NameOf(all[first].Id) + " is infected!", Tone.Bad);
             }
+            ResetGoals();
             int[] slot = new int[3];
             foreach (Fighter f in Players)
             {
@@ -349,6 +360,7 @@ namespace MuckEllo
             f.SpawnedAt = Time.time;
             f.LastPos = at.position;
             f.Percent = 0;
+            f.Buff = 0;
             if (!f.Bot)
             {
                 Client c;
@@ -406,10 +418,12 @@ namespace MuckEllo
                 foreach (Fighter f in Players.ToList())
                     if (!f.Alive && Time.time >= f.RespawnAt) SpawnFighter(f, Arena.RespawnPoint(f));
             }
+            HostGoals();
+            if (Phase != Phase.Fight) return;
             if (Settings.Mode == Mode.KingOfTheHill) HostHill(dt);
             if (Info.Elimination)
             {
-                if (TimeLeft < 30f && Settings.Mode != Mode.PushOff && !suddenDeath)
+                if (TimeLeft < 30f && Settings.Mode != Mode.PushOff && Settings.Mode != Mode.BombTag && !suddenDeath)
                 {
                     suddenDeath = true;
                     Net.Text("SUDDEN DEATH", Tone.Bad);
@@ -609,6 +623,11 @@ namespace MuckEllo
                 Net.Hit(attacker, victim, 0, dir * force + Vector3.up * (4f + force * 0.22f), effect, pos);
                 return;
             }
+            if (Settings.Mode == Mode.BombTag)
+            {
+                BombHit(a, v, dir, effect, pos);
+                return;
+            }
             if (Settings.Mode == Mode.Football)
             {
                 if (Time.time < a.NextPush) return;
@@ -640,7 +659,7 @@ namespace MuckEllo
             if (v.Bot) armor = Bots.Instance.ArmorOf(victim);
             else if (Server.clients.TryGetValue(victim, out c) && c != null && c.player != null)
                 armor = c.player.totalArmor + PowerupInventory.Instance.GetDefenseMultiplier(c.player.powerups);
-            int dealt = Mathf.Max(1, GameManager.instance.CalculateDamage(damage * Settings.Damage / 100f, armor, 0f, 0f));
+            int dealt = Mathf.Max(1, GameManager.instance.CalculateDamage(damage * Settings.Damage / 100f * (a.Buff == 3 ? 1.5f : 1f) * (v.Buff == 4 ? 0.5f : 1f), armor, 0f, 0f));
             Net.Hit(attacker, victim, dealt, ranged ? Vector3.zero : dir * 5f + Vector3.up * 2f, effect, pos);
             if (v.Bot && Bots.Instance.HostDamage(v, dealt)) OnDied(victim, attacker);
         }

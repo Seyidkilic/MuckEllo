@@ -8,7 +8,7 @@ namespace MuckEllo
     /// The place a match is played in. Arenas float high above the island and are built the same way on every machine;
     /// the Island map uses the real world around the host.
     /// </summary>
-    public class Arena : MonoBehaviour
+    public partial class Arena : MonoBehaviour
     {
         public static readonly Vector3 InTheSky = new Vector3(0f, 900f, 0f);
         public const float BodyHeight = 1.95f;     // from the feet to the player's centre
@@ -36,12 +36,18 @@ namespace MuckEllo
             public Vector3 Home;
             public float FallsAt;
             public Material Normal;
-            public bool Falling;
+            public bool Falling, Dropped;
 
             /// <summary>Shakes red for two seconds, then drops. Negative time puts it back.</summary>
             public void Step(float t)
             {
                 bool warn = t > FallsAt - 2f;
+                if (t > FallsAt && !Dropped)
+                {
+                    Vfx.Spray(Vfx.K.Smoke, Object.transform.position + Vector3.up * 0.6f, 7, 2.5f, 1.3f, new Color(0.8f, 0.8f, 0.84f, 0.5f), new Color(0.55f, 0.56f, 0.6f, 0.4f), 0.8f, 1f, 1.2f);
+                    Sfx.Play("hit", Object.transform.position, 0.5f, 0.6f);
+                }
+                Dropped = t > FallsAt;
                 Falling = warn;
                 Object.GetComponent<Renderer>().sharedMaterial = warn ? Fx.Solid(Match.Red) : Normal;
                 float over = t - FallsAt;
@@ -94,7 +100,7 @@ namespace MuckEllo
         {
             if (current == null) return Spawn(2, 0, 1);
             Match m = Match.Instance;
-            List<Vector3> l = m.Settings.Mode == Mode.Football ? (f.Team == 0 ? current.red : current.blue) : current.all;
+            List<Vector3> l = m.Settings.Mode == Mode.Football || m.Settings.Mode == Mode.FlagRush ? (f.Team == 0 ? current.red : current.blue) : current.all;
             Vector3 best = l.OrderByDescending(p => m.Players.Where(e => e.Alive && m.Enemies(e.Id, f.Id)).Select(e => Vector3.Distance(Game.Position(e.Id), p)).DefaultIfEmpty(50f).Min() + Random.value * 6f).First();
             Vector3 look = Game.Flat(current.center - best);
             return new Pose(best + Vector3.up * (BodyHeight + 0.1f), look.sqrMagnitude > 1f ? Quaternion.LookRotation(look) : Quaternion.identity);
@@ -102,7 +108,7 @@ namespace MuckEllo
 
         public static bool Fell(Vector3 body)
         {
-            return current != null && !current.island && body.y < current.center.y - 14f;
+            return current != null && !current.island && body.y < current.center.y - current.fallDepth;
         }
 
         public static bool OutsideZone(Vector3 body)
@@ -269,6 +275,7 @@ namespace MuckEllo
                     case Map.Ruins: MakeRuins(); break;
                     case Map.Crossing: MakeCrossing(); break;
                     case Map.Island: MakeOnIsland(); break;
+                    case Map.Volcano: MakeVolcano(); break;
                     default: MakeColiseum(); break;
                 }
             }
@@ -277,6 +284,7 @@ namespace MuckEllo
                 HillCenter = island ? Ground(center) : center;
                 hill = Fx.Ring(transform, HillCenter, HillRadius, Match.Neutral, 0.6f, true);
             }
+            MakeObjectives();
             if (!island)
             {
                 GameObject lamp = new GameObject("Fill light");
@@ -325,7 +333,22 @@ namespace MuckEllo
                 float h = i % 2 == 0 ? 6f : 2.4f;   // broken pillars give cover without hiding everything
                 Block(p + Vector3.up * h * 0.5f, new Vector3(2.4f, h, 2.4f), Stone, i * 60f);
                 Block(p + Vector3.up * 0.3f, new Vector3(3.2f, 0.6f, 3.2f), StoneDark, i * 60f);
+                if (i % 2 == 0) Torch(p + Vector3.up * h, 0.7f);
             }
+            List<Pose> seats = new List<Pose>();
+            for (int row = 0; row < 3; row++)
+            {
+                float r = row == 0 ? 30.6f : row == 1 ? 35f : 37.2f, y = row == 0 ? 10f : 14f;
+                int n = 46 + row * 8;
+                for (int i = 0; i < n; i++)
+                {
+                    Quaternion q = Quaternion.Euler(0f, (i + row * 0.5f) * 360f / n, 0f);
+                    seats.Add(new Pose(q * new Vector3(0f, y, r), q * Quaternion.Euler(0f, 180f, 0f)));
+                }
+            }
+            Color[] shirts = { Match.Red * 0.85f, Match.Blue * 0.85f, Match.Neutral * 0.85f, new Color(0.45f, 0.62f, 0.4f), new Color(0.75f, 0.72f, 0.68f), new Color(0.5f, 0.38f, 0.6f) };
+            Spectators(seats, g => shirts[g]);
+            Floating(8, 58f, new Color(0.55f, 0.85f, 1f));
             for (int i = 0; i < 6; i++)
             {
                 red.Add(W(-7.5f + i * 3f, 0f, -21f));
@@ -351,6 +374,12 @@ namespace MuckEllo
                 Quaternion n = Quaternion.Euler(0f, (i + 1) * 90f, 0f);
                 Vector3 to = n * new Vector3(0f, heights[(i + 1) % 4], 28f), dir = Game.Flat(to - p).normalized;
                 if (i % 2 == 0) Bridge(p + dir * 8f, to - dir * 8f, 2.6f);
+                else
+                {
+                    // no bridge here: a jump pad on each side
+                    AddPad(p + dir * 5.6f, to - dir * 3.5f, 9f);
+                    AddPad(to - dir * 5.6f, p + dir * 3.5f, 9f);
+                }
                 for (int k = 0; k < 3; k++) all.Add(center + p + Quaternion.Euler(0f, k * 120f, 0f) * Vector3.forward * 4.8f);
                 if (i % 2 == 0) all.Add(center + (p + to) * 0.5f);
                 nodes.Add(center + p);
@@ -361,6 +390,7 @@ namespace MuckEllo
             }
             Block(new Vector3(0f, 1f, 0f), new Vector3(3f, 2f, 3f), StoneDark, 45f);
             Block(new Vector3(0f, 2.6f, 0f), new Vector3(1.6f, 1.2f, 1.6f), Stone, 20f);
+            Floating(14, 46f, new Color(0.7f, 0.55f, 1f));
             for (int i = 0; i < 6; i++)
             {
                 red.Add(W(-4f + i * 1.7f, 0.8f, -28f + (i % 2) * 2.5f));
@@ -404,6 +434,9 @@ namespace MuckEllo
                 Block(new Vector3(s * 20f, 1.5f, -s * 20f), new Vector3(8f, 3f, 8f), StoneDark);
                 Block(new Vector3(s * 12.6f, 1.24f, -s * 20f), new Vector3(8f, 0.6f, 4f), Wood).transform.localRotation = Quaternion.Euler(0f, 0f, s * 21.5f);
                 Tree(new Vector3(-s * 8f, 0f, -s * 21f), 1.2f);
+                Torch(new Vector3(-s * 25f, 0f, -s * 12f), 3f);
+                Torch(new Vector3(-s * 6f, 0f, s * 25.5f), 3f);
+                Torch(new Vector3(s * 23.2f, 3f, -s * 23.2f), 2.2f);
             }
             for (int i = 0; i < 6; i++)
             {
@@ -412,6 +445,7 @@ namespace MuckEllo
             }
             foreach (Vector2 p in new[] { new Vector2(-23, -5), new Vector2(23, 5), new Vector2(-4, 23), new Vector2(4, -23), new Vector2(-23, 23), new Vector2(23, -13), new Vector2(-23, -23), new Vector2(23, 23), new Vector2(-14, 2), new Vector2(14, -2), new Vector2(0, 12), new Vector2(0, -12) })
                 all.Add(W(p.x, 0f, p.y));
+            Floating(10, 48f, new Color(0.55f, 1f, 0.75f));
             for (int x = -2; x <= 2; x++)
                 for (int z = -2; z <= 2; z++) nodes.Add(W(x * 11f + 2.5f, 0f, z * 11f + 2.5f));
         }
@@ -437,7 +471,9 @@ namespace MuckEllo
                 }
                 for (int x = -1; x <= 1; x++) nodes.Add(W(x * 13f, 0f, s * 20f));
                 nodes.Add(W(0f, 0f, s * 6f));
+                for (int x = -1; x <= 1; x += 2) Torch(new Vector3(x * 17.6f, 0f, s * 19f), 3f);
             }
+            Floating(12, 40f, new Color(1f, 0.75f, 0.4f));
             Disc(Vector3.zero, 9f, 1.4f, Sand);
             Fx.Rock(transform, Vector3.down * 1.2f, 8.6f, 8.6f, 10f, Dirt);
             for (int s = -1; s <= 1; s += 2)
@@ -469,6 +505,7 @@ namespace MuckEllo
             for (int i = 0; i < list.Count; i++) list[i].FallsAt = i < falling ? 14f + 72f * i / falling : float.MaxValue;
             tiles.AddRange(list);
             Circle(all, 10, 11f);
+            Floating(12, 36f, new Color(1f, 0.6f, 0.75f));
             red.AddRange(all);
             blue.AddRange(all);
         }
@@ -517,6 +554,16 @@ namespace MuckEllo
                 Block(new Vector3(s * (PitchX + 0.6f), GoalY + 13f, 0f), new Vector3(1f, 26f - 0.8f, GoalZ * 2f), Color.white, 0f, 0f, false);
                 for (int i = 0; i < 6; i++) (s < 0 ? red : blue).Add(W(s * (i == 0 ? 8f : i < 3 ? 14f : 22f), 0f, i == 0 ? 0f : (i % 2 == 0 ? 1f : -1f) * (i < 3 ? 8f : 4f + i)));
             }
+            List<Pose> seats = new List<Pose>();
+            for (int s = -1; s <= 1; s += 2)
+                for (int row = 0; row < 4; row++)
+                {
+                    float z = s * (PitchZ + 3.2f + row * 2.6f), top = 2.4f + row * 1.6f;
+                    Fx.Shape(PrimitiveType.Cube, transform, new Vector3(0f, top * 0.5f - 1.5f, z), new Vector3(longSide + 4f, top + 3f, 2.6f), Fx.Solid(row % 2 == 0 ? Stone : StoneDark * 1.2f));
+                    for (int i = 0; i < 36; i++) seats.Add(new Pose(new Vector3(-PitchX + 1f + i * 1.77f + row % 2 * 0.8f, top, z), Quaternion.Euler(0f, s > 0 ? 180f : 0f, 0f)));
+                }
+            Color[] shirts = { Match.Red, Match.Blue, Match.Red * 0.8f, Match.Blue * 0.8f, new Color(0.9f, 0.9f, 0.88f), Match.Neutral * 0.9f };
+            Spectators(seats, g => shirts[g]);
             Block(new Vector3(0f, 32f, 0f), new Vector3(longSide + 14f, 1f, wide + 4f), Color.white, 0f, 0f, false);
             all.AddRange(red);
             all.AddRange(blue);
@@ -547,6 +594,7 @@ namespace MuckEllo
                 hill.startColor = hill.endColor = c;
                 hill.startWidth = hill.endWidth = 0.6f + Mathf.Sin(Time.time * 4f) * 0.15f;
             }
+            Live();
             if (tiles.Count == 0) return;
             bool running = m.Phase == Phase.Fight;
             if (!running && m.Phase != Phase.Countdown && m.Phase != Phase.Loadout) return;

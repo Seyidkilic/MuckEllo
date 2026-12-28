@@ -15,14 +15,14 @@ namespace MuckEllo
     {
         public const string Guid = "com.kyzanaa.muckello";
         public const string Name = "MuckEllo";
-        public const string Version = "0.1.0";
+        public const string Version = "1.0.0";
 
         internal static ManualLogSource Log;
         internal static readonly List<string> FailedPatches = new List<string>();
 
         internal static ConfigEntry<KeyCode> KeyMenu;
         internal static ConfigEntry<int> LoadoutSeconds;
-        internal static ConfigEntry<float> UiScale;
+        internal static ConfigEntry<float> UiScale, EffectDensity, Volume;
         internal static ConfigEntry<string>[] SavedBuilds;
 
         private void Awake()
@@ -31,6 +31,8 @@ namespace MuckEllo
             KeyMenu = Config.Bind("Keys", "ArenaMenu", KeyCode.F8, "Open/close the arena menu.");
             LoadoutSeconds = Config.Bind("Match", "LoadoutSeconds", 45, new ConfigDescription("HOST: seconds to choose a loadout before each round. The round starts earlier when everybody is ready.", new AcceptableValueRange<int>(10, 180)));
             UiScale = Config.Bind("Interface", "Scale", 1f, new ConfigDescription("Size of the menus and the score display.", new AcceptableValueRange<float>(0.6f, 1.5f)));
+            EffectDensity = Config.Bind("Looks", "EffectDensity", 1f, new ConfigDescription("Amount of particles. They are also reduced by themselves below 50 FPS.", new AcceptableValueRange<float>(0f, 2f)));
+            Volume = Config.Bind("Looks", "SoundVolume", 0.8f, new ConfigDescription("Loudness of the arena sounds.", new AcceptableValueRange<float>(0f, 1f)));
             SavedBuilds = new ConfigEntry<string>[3];
             for (int i = 0; i < 3; i++) SavedBuilds[i] = Config.Bind("Builds", "Slot" + (i + 1), "", "A saved point build (written by the game).");
 
