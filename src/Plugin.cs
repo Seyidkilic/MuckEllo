@@ -15,7 +15,7 @@ namespace MuckEllo
     {
         public const string Guid = "com.kyzanaa.muckello";
         public const string Name = "MuckEllo";
-        public const string Version = "1.1.0";
+        public const string Version = "1.1.1";
 
         internal static ManualLogSource Log;
         internal static readonly List<string> FailedPatches = new List<string>();
@@ -28,6 +28,7 @@ namespace MuckEllo
         private void Awake()
         {
             Log = Logger;
+            ItemManagerRepair.Init();
             KeyMenu = Config.Bind("Keys", "ArenaMenu", KeyCode.F8, "Open/close the arena menu.");
             LoadoutSeconds = Config.Bind("Match", "LoadoutSeconds", 45, new ConfigDescription("HOST: seconds to choose a loadout before each round. The round starts earlier when everybody is ready.", new AcceptableValueRange<int>(10, 180)));
             UiScale = Config.Bind("Interface", "Scale", 1f, new ConfigDescription("Size of the menus and the score display.", new AcceptableValueRange<float>(0.6f, 1.5f)));

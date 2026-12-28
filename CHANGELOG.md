@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fixed: from the second match on without restarting Muck, the shop showed "?" instead of items and purchases gave nothing.
+
 ## 1.1.0
 
 All players in a lobby need this version; it does not work together with 1.0.0.
