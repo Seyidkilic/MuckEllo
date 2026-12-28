@@ -1,15 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
-    <AssemblyName>MuckEllo</AssemblyName>
-    <RootNamespace>MuckEllo</RootNamespace>
+    <AssemblyName>MuckArena</AssemblyName>
+    <RootNamespace>MuckArena</RootNamespace>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DebugType>none</DebugType>
     <MuckDir>C:\Program Files (x86)\Steam\steamapps\common\Muck</MuckDir>
-    <PluginDir>$(MuckDir)\BepInEx\plugins\MuckEllo</PluginDir>
+    <PluginDir>$(MuckDir)\BepInEx\plugins\MuckArena</PluginDir>
   </PropertyGroup>
 
   <ItemGroup>

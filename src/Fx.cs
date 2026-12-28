@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace MuckEllo
+namespace MuckArena
 {
     /// <summary>Shapes, materials and short effects, all made at runtime.</summary>
     internal static class Fx

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace MuckEllo
+namespace MuckArena
 {
     /// <summary>
     /// Custom packets on the game's own connection. The host decides everything and tells the players who announced

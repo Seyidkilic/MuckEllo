@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckEllo
+namespace MuckArena
 {
     public enum Tone { Info, Good, Bad, Big }
 
@@ -226,7 +226,7 @@ namespace MuckEllo
 
         public void OnHello(int from, string version)
         {
-            if (version != Plugin.Version) Plugin.Log.LogWarning(Game.NameOf(from) + " runs MuckEllo " + version + ", this is " + Plugin.Version);
+            if (version != Plugin.Version) Plugin.Log.LogWarning(Game.NameOf(from) + " runs MuckArena " + version + ", this is " + Plugin.Version);
             if (Net.Modded.Add(from)) Ui.Banner(Game.NameOf(from) + " joined the arena", Tone.Info);
             dirty = true;
         }

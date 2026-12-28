@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using UnityEngine;
 
-namespace MuckEllo
+namespace MuckArena
 {
     /// <summary>One shared particle system per kind of particle; everything in the arenas emits into these.</summary>
     internal static class Vfx
@@ -112,7 +112,7 @@ namespace MuckEllo
             if (ps != null) return ps;
             if (root == null)
             {
-                root = new GameObject("MuckEllo_Particles");
+                root = new GameObject("MuckArena_Particles");
                 UnityEngine.Object.DontDestroyOnLoad(root);
             }
             GameObject g = new GameObject(kind.ToString());
@@ -206,7 +206,7 @@ namespace MuckEllo
             if (clip == null) return;
             if (voices == null || voices[0] == null)
             {
-                GameObject root = new GameObject("MuckEllo_Sounds");
+                GameObject root = new GameObject("MuckArena_Sounds");
                 UnityEngine.Object.DontDestroyOnLoad(root);
                 voices = new AudioSource[14];
                 for (int i = 0; i < voices.Length; i++)

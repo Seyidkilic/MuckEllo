@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-namespace MuckEllo
+namespace MuckArena
 {
     /// <summary>
     /// The place a match is played in. Arenas float high above the island and are built the same way on every machine;
@@ -70,7 +70,7 @@ namespace MuckEllo
         public static void Build(MatchSettings s, Vector3 at)
         {
             Remove();
-            GameObject g = new GameObject("MuckEllo_Arena");
+            GameObject g = new GameObject("MuckArena_Arena");
             g.transform.position = at;
             current = g.AddComponent<Arena>();
             current.Make(s, at);
